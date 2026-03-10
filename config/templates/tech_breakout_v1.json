@@ -49,6 +49,13 @@
   "agent": {
     "enabled": true,
     "provider": "ollama",
-    "model": "qwen2.5:3b"
+    "model": "qwen3:8b",
+    "pipeline": ["analyst", "risk_manager"],
+    "edges": {
+      "risk_manager": {
+        "veto": "END",
+        "approve": "END"
+      }
+    }
   }
 }
