@@ -17,6 +17,7 @@ class SignalGateConfig(BaseModel):
     fast_sma_days: int = 20
     slow_sma_days: int = 50
     earnings_revision_direction: Optional[Literal["up", "down", "flat"]] = None
+    rebalance_schedule: Literal["weekly_friday_close", "twice_weekly_mon_thu_close"] = "weekly_friday_close"
     vcl_pipeline: List[str] = Field(default_factory=list)
 
 

@@ -41,6 +41,7 @@ class SimulationLoop:
         self.trade_log: List[Dict[str, Any]] = []
         self.nav_history: List[Dict[str, Any]] = []
         self.gate_events: List[Dict[str, Any]] = []
+        self.cancelled_orders: List[Dict[str, Any]] = []
         self.trace_events: List[Dict[str, Any]] = []
         self.node_latencies_log: List[Dict[str, Any]] = [] # [{ticker, date, node, latency}]
         
@@ -63,8 +64,88 @@ class SimulationLoop:
         market_impact_cost = trade_price * (0.0005 * (notional_value / 10000.0))
         
         total_slippage_per_share = bid_ask_cost + market_impact_cost
-        
+
         return total_slippage_per_share
+
+    def _execute_pending_orders(
+        self,
+        pending_orders: List[Dict[str, Any]],
+        current_date_obj: date,
+        price_cache: Dict[str, pd.DataFrame],
+        trade_log: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """
+        Fill queued orders at today's OPEN. Returns the orders that remain pending.
+
+        Execution rules:
+          - SELLs fill before BUYs, so a rotation buy can use the cash freed by
+            the same day's exits.
+          - A BUY larger than available cash is reduced to the whole shares
+            that cash can cover.
+          - A BUY that cannot fill today is cancelled, never carried forward:
+            a stale signal must not fill days later at a different price.
+          - A SELL with no open price today (missing bar) stays pending so the
+            position still exits on the next available bar.
+        Cancelled orders are recorded in self.cancelled_orders for the audit trail.
+        """
+        current_date = current_date_obj.isoformat()
+        still_pending: List[Dict[str, Any]] = []
+
+        # Stable sort: SELLs first, original order otherwise preserved.
+        for order in sorted(pending_orders, key=lambda o: 0 if o["action"] == "SELL" else 1):
+            ticker = order["ticker"]
+            action = order["action"]
+            shares = order["shares"]
+
+            open_price = 0.0
+            if ticker in price_cache:
+                df = price_cache[ticker]
+                mask = df["date"] == current_date
+                if mask.any():
+                    open_price = float(df.loc[mask, "open"].iloc[0])
+
+            if open_price <= 0:
+                if action == "SELL":
+                    still_pending.append(order)
+                else:
+                    self.cancelled_orders.append({**order, "cancel_date": current_date_obj, "cancel_reason": "no_open_price"})
+                continue
+
+            if action == "BUY":
+                slippage_ps = self._calculate_slippage(order["signal_price"], open_price, shares, action)
+                fill_price = open_price + slippage_ps
+                if fill_price * shares > self.cash:
+                    # Resize to available cash (smaller size -> lower impact, so still affordable).
+                    shares = int(self.cash // fill_price)
+                    if shares <= 0:
+                        self.cancelled_orders.append({**order, "cancel_date": current_date_obj, "cancel_reason": "insufficient_cash"})
+                        continue
+                    order["requested_shares"] = order["shares"]
+                    order["shares"] = shares
+                    slippage_ps = self._calculate_slippage(order["signal_price"], open_price, shares, action)
+                    fill_price = open_price + slippage_ps
+                self.cash -= fill_price * shares
+                self.positions[ticker] += shares
+                self.entry_dates[ticker] = current_date_obj
+                self.entry_prices[ticker] = fill_price
+            else:  # SELL
+                if self.positions[ticker] < shares:
+                    self.cancelled_orders.append({**order, "cancel_date": current_date_obj, "cancel_reason": "insufficient_position"})
+                    continue
+                slippage_ps = self._calculate_slippage(order["signal_price"], open_price, shares, action)
+                fill_price = open_price - slippage_ps
+                self.positions[ticker] -= shares
+                if self.positions[ticker] <= 0:
+                    self.entry_dates.pop(ticker, None)
+                    self.entry_prices.pop(ticker, None)
+                self.cash += fill_price * shares
+
+            order["fill_price"] = fill_price
+            order["fill_date"] = current_date_obj
+            order["slippage_drag_usd"] = slippage_ps * shares
+            trade_log.append(order)
+
+        return still_pending
 
     def compile_signals(self, ticker: str, as_of: date, price_cache: Optional[Dict[str, pd.DataFrame]] = None) -> Dict[str, Any]:
         """Compile Phase 1 signals for a given day. Optimized to use memory cache."""
@@ -121,6 +202,7 @@ class SimulationLoop:
         self.positions = defaultdict(float)
         self.entry_dates = {}
         self.entry_prices = {}
+        self.cancelled_orders = []
         fold_trade_log: List[Dict[str, Any]] = []
         fold_nav_history: List[Dict[str, Any]] = []
         pending_orders: List[Dict[str, Any]] = []
@@ -129,54 +211,9 @@ class SimulationLoop:
             current_date = current_date_obj.isoformat()
 
             # 1. Execute pending orders at OPEN
-            executed_orders = []
-            for order in pending_orders:
-                ticker = order["ticker"]
-                action = order["action"]
-                shares = order["shares"]
-
-                open_price = 0.0
-                if ticker in price_cache:
-                    df = price_cache[ticker]
-                    mask = df["date"] == current_date
-                    if mask.any():
-                        open_price = float(df.loc[mask, "open"].iloc[0])
-                
-                if open_price <= 0:
-                    continue
-
-                slippage_ps = self._calculate_slippage(
-                    order["signal_price"], open_price, shares, action
-                )
-
-                if action == "BUY":
-                    fill_price = open_price + slippage_ps
-                    cost = fill_price * shares
-                    if cost <= self.cash:
-                        self.cash -= cost
-                        self.positions[ticker] += shares
-                        self.entry_dates[ticker] = current_date_obj
-                        self.entry_prices[ticker] = fill_price
-                        order["fill_price"] = fill_price
-                        order["fill_date"] = current_date_obj
-                        order["slippage_drag_usd"] = slippage_ps * shares
-                        fold_trade_log.append(order)
-                        executed_orders.append(order)
-                elif action == "SELL":
-                    fill_price = open_price - slippage_ps
-                    if self.positions[ticker] >= shares:
-                        self.positions[ticker] -= shares
-                        if self.positions[ticker] <= 0:
-                            self.entry_dates.pop(ticker, None)
-                            self.entry_prices.pop(ticker, None)
-                        self.cash += fill_price * shares
-                        order["fill_price"] = fill_price
-                        order["fill_date"] = current_date_obj
-                        order["slippage_drag_usd"] = slippage_ps * shares
-                        fold_trade_log.append(order)
-                        executed_orders.append(order)
-
-            pending_orders = [o for o in pending_orders if o not in executed_orders]
+            pending_orders = self._execute_pending_orders(
+                pending_orders, current_date_obj, price_cache, fold_trade_log
+            )
 
             # 2. Snapshot cash AFTER all order execution completes for this fold date
             daily_nav = self.cash
@@ -222,6 +259,9 @@ class SimulationLoop:
 
             sorted_tickers = sorted(universe_returns.keys(), key=lambda t: universe_returns[t], reverse=True)
             ticker_ranks = {t: rank + 1 for rank, t in enumerate(sorted_tickers)}
+
+            # A ticker with an order still waiting to fill gets no new order today.
+            pending_tickers = {o["ticker"] for o in pending_orders}
 
             # 4. Signal generation & order placement
             for ticker in self.config.asset_universe.tickers:
@@ -269,7 +309,7 @@ class SimulationLoop:
 
                 current_holdings = self.positions[ticker]
 
-                if passed and current_holdings == 0:
+                if passed and current_holdings == 0 and ticker not in pending_tickers:
                     max_alloc = (
                         self.config.position_sizing.max_position_pct
                         * self.config.position_sizing.capital
@@ -283,7 +323,7 @@ class SimulationLoop:
                         }
                         order.update(vcl_metadata)
                         pending_orders.append(order)
-                elif current_holdings > 0:
+                elif current_holdings > 0 and ticker not in pending_tickers:
                     entry_date = self.entry_dates.get(ticker, current_date_obj)
                     held_days = (current_date_obj - entry_date).days
                     
@@ -357,56 +397,9 @@ class SimulationLoop:
             current_date = current_date_obj.isoformat()
             
             # 2a. Execute pending orders at the OPEN of this new day
-            executed_orders = []
-            for order in pending_orders:
-                ticker = order["ticker"]
-                action = order["action"]
-                shares = order["shares"]
-                
-                # Use cache instead of disk/network
-                open_price = 0.0
-                if ticker in price_cache:
-                    df = price_cache[ticker]
-                    # df["date"] is a string YYYY-MM-DD
-                    mask = df["date"] == current_date
-                    if mask.any():
-                        open_price = float(df.loc[mask, "open"].iloc[0])
-                
-                if open_price <= 0:
-                    continue 
-                    
-                slippage_ps = self._calculate_slippage(order["signal_price"], open_price, shares, action)
-                
-                if action == "BUY":
-                    fill_price = open_price + slippage_ps
-                    cost = fill_price * shares
-                    if cost <= self.cash:
-                        self.cash -= cost
-                        self.positions[ticker] += shares
-                        self.entry_dates[ticker] = current_date_obj
-                        self.entry_prices[ticker] = fill_price
-                        order["fill_price"] = fill_price
-                        order["fill_date"] = current_date_obj
-                        order["slippage_drag_usd"] = slippage_ps * shares
-                        self.trade_log.append(order)
-                        executed_orders.append(order)
-                elif action == "SELL":
-                    fill_price = open_price - slippage_ps
-                    revenue = fill_price * shares
-                    if self.positions[ticker] >= shares:
-                        self.positions[ticker] -= shares
-                        if self.positions[ticker] <= 0:
-                            self.entry_dates.pop(ticker, None)
-                            self.entry_prices.pop(ticker, None)
-                        self.cash += revenue
-                        order["fill_price"] = fill_price
-                        order["fill_date"] = current_date_obj
-                        order["slippage_drag_usd"] = slippage_ps * shares
-                        self.trade_log.append(order)
-                        executed_orders.append(order)
-
-            # Remove executed orders
-            pending_orders = [o for o in pending_orders if o not in executed_orders]
+            pending_orders = self._execute_pending_orders(
+                pending_orders, current_date_obj, price_cache, self.trade_log
+            )
             
             # 2b. Snapshot cash AFTER all order execution completes for this day
             daily_nav = self.cash
@@ -455,6 +448,9 @@ class SimulationLoop:
             # Rank tickers descending (1 = highest 3-month return)
             sorted_tickers = sorted(universe_returns.keys(), key=lambda t: universe_returns[t], reverse=True)
             ticker_ranks = {t: rank + 1 for rank, t in enumerate(sorted_tickers)}
+
+            # A ticker with an order still waiting to fill gets no new order today.
+            pending_tickers = {o["ticker"] for o in pending_orders}
 
             # 2d. Signal Generation & Gate Evaluation on Universe
             for ticker in self.config.asset_universe.tickers:
@@ -522,7 +518,7 @@ class SimulationLoop:
                 # Generate Buy/Sell Signals
                 current_holdings = self.positions[ticker]
                 
-                if passed and current_holdings == 0:
+                if passed and current_holdings == 0 and ticker not in pending_tickers:
                     # Determine Position Size based on live NAV / current portfolio equity
                     current_equity = daily_nav if daily_nav > 0 else self.capital
                     max_alloc = self.config.position_sizing.max_position_pct * current_equity * conviction
@@ -536,7 +532,7 @@ class SimulationLoop:
                             "signal_date": current_date_obj,
                             "signal_price": price
                         })
-                elif current_holdings > 0:
+                elif current_holdings > 0 and ticker not in pending_tickers:
                     entry_date = self.entry_dates.get(ticker, current_date_obj)
                     held_days = (current_date_obj - entry_date).days
                     
@@ -580,7 +576,8 @@ class SimulationLoop:
             "nav_history": self.nav_history,
             "gate_events": self.gate_events,
             "trace_events": self.trace_events,
-            "node_latencies_log": self.node_latencies_log
+            "node_latencies_log": self.node_latencies_log,
+            "cancelled_orders": self.cancelled_orders,
         }
         
         logger.info(f"Simulation complete. Total trades executed: {len(self.trade_log)}")
