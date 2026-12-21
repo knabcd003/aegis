@@ -27,7 +27,7 @@
 4. **Self-improvement.** Agents read in-sample traces, find the node or connection causing a problem, make one change, re-run, and keep it only if it helps.
 5. **Interface.** A conversational agent is the main way in; every run has its own audit page; manual configuration is always available; MCP exposes the same tools to external agents.
 
-**Current state:** the simulation, metrics, walk-forward, scenario battery and MLflow logging work on the legacy `AegisConfig` path. The SDK core is being built now (Phase 1 of the build order).
+**Current state:** the simulation, metrics, walk-forward, scenario battery and MLflow logging work on the legacy `AegisConfig` path. The SDK core (`aegis_sdk/` 0.1.0) is built; next is the graph executor and execution engine (Phase 2).
 
 ---
 

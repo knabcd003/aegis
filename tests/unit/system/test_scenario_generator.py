@@ -5,6 +5,9 @@ from engines.system.scenario.generator import BlockBootstrapGenerator
 
 def test_block_bootstrap_generator_passing():
     """Verify Generator successfully builds synthetic NAVs and computes accurate passing metrics."""
+    # The generator samples blocks from numpy's global RNG; without a seed this test fails
+    # whenever three sampled blocks happen to contain the -5% day.
+    np.random.seed(0)
     generator = BlockBootstrapGenerator()
     
     # Fake simple historical market returns (100 days of 0.1% daily positive)

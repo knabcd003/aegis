@@ -10,7 +10,7 @@
 
 | Status | Modules |
 | :--- | :--- |
-| **NEW** | `aegis_sdk/` (SDK core), `library/` (items), graph executor, execution engine, trace store, diagnostician / improver / assembler agents, MCP server, run pages |
+| **NEW** | `aegis_sdk/` (SDK core, built), `library/` (items), graph executor, execution engine, trace store, diagnostician / improver / assembler agents, MCP server, run pages |
 | **MOVES INTO THE AUDIT PLATFORM** | `engines/simulation/` (execution, metrics, walk-forward, MLflow logging), `engines/system/scenario/`, `engines/sentinel/promotion_gate.py`, `engines/sandbox/` |
 | **BECOMES LIBRARY ITEMS** | `engines/data_ingestion/connectors/` (Sources), `engines/fundamental/`, `engines/quant/`, `engines/nli/`, `engines/vcl/wrappers/` (Blocks / Models) |
 | **BECOMES AGENT INFRASTRUCTURE** | `engines/system/llm_router/`, `engines/system/llm_adapter.py`, `engines/debate/` (on-demand review), `engines/intake/archetype_pool.py` |
@@ -31,7 +31,7 @@
 | [`engines/fundamental/signal_gate.py`](../engines/fundamental/signal_gate.py) | **Replaced** (Phase 2) | Trailing-return ranking becomes `trailing_return` + `top_k` Blocks; SMA crossover becomes an `sma_cross` Block. |
 | [`engines/quant/`](../engines/quant/) (`hmm_model`, `chronos_forecaster`, `vpin_calculator`, `portfolio_optimizer`) | **Re-wrap** (Phase 4) | HMM → regime Model (`RegimeSeries` out). Chronos → forecast Model (`llm`-free, `ml` cost). VPIN → Block. Portfolio optimizer → sizing Block (`Weights` out). |
 | [`engines/nli/segment_classifier.py`](../engines/nli/segment_classifier.py) | **Re-wrap** (Phase 4) | DeBERTa classifier as an `ml` Block over filings. |
-| — | **New** (Phase 1) | `aegis_sdk/`: types, item base classes, `BlockParams`, `Manifest`, `Context`, registration gates. |
+| [`aegis_sdk/`](../aegis_sdk/) | **Built** (Phase 1, 0.1.0) | Types, item base classes, `BlockParams`, `Manifest`, `Context`, registration gates, in-memory `Library`. Status per contract section: [`SDK_CONTRACT.md`](./SDK_CONTRACT.md) §16. |
 | — | **New** (Phase 2–4) | `library/`: registered items, one folder each, plus a generated `catalog.json` for agent search. |
 
 ## 2. Layer 2 — Systems (graphs)

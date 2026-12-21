@@ -210,7 +210,7 @@ Known issues surfaced by these runs, which are good first targets for the diagno
 | Phase | Deliverable | Done when |
 | :--- | :--- | :--- |
 | **0. Clean reference** ✅ | Order execution fix, `rebalance_schedule` honored, reference runs logged | Commit `0a59a1b3` |
-| **1. SDK core** | `aegis_sdk`: port types, `Block` / `Model` / `Source`, manifest, `BlockParams`, registration gates | A trivial item passes every gate; a bad one fails each gate with a clear message |
+| **1. SDK core** ✅ | `aegis_sdk` 0.1.0: port types, `Block` / `Model` / `Source`, manifest, `BlockParams`, registration gates, in-memory library | Done 2026-12-20: good items pass every gate; 20 bad fixtures each fail their specific rule (`tests/unit/sdk/`). Canary gate waits for the Phase 2 executor |
 | **2. Executor + execution engine** | Graph validation and per-date executor with edge / node tracing; execution half of `SimulationLoop` extracted into an engine that consumes `Weights` | Sector rotation as a graph reproduces run `7247d8b…` exactly (SDK contract §14) |
 | **3. Audit platform on graphs** | Holdout, walk-forward with Model refits, scenarios, metrics, gate and MLflow, all on graph runs; trace artifacts; holdout masking; replay and trace diff | Reference run page data available via API; metric issues in §6 resolved |
 | **4. Library seed** | Port existing logic into items: prices / macro / filings / news Sources; momentum, ranking, sizing, regime filter, FinBERT Blocks; at least one Model | 15–20 registered items; at least one item wrapped end to end by a coding agent |

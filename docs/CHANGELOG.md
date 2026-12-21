@@ -4,6 +4,19 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## [SDK Core — aegis_sdk 0.1.0] - 2026-12-20
+
+* New `aegis_sdk/` package (Phase 1 of the build order):
+  * Port types `PriceFrame`, `ScoreFrame`, `MaskFrame`, `MarketSeries`, `RegimeSeries`, `EventStream`, `Weights`, each with row / history / Source-frame checks.
+  * `Block`, `Model` (+ `Label`), `Source` base classes; `Port` with `min_history` expressions; `BlockParams` (`extra="forbid"`, frozen); `Manifest`, `Example`, `SourceExample`; `Context` with a per-(run, node, date) seeded RNG.
+  * Registration gates (`aegis_sdk.check`): static (structure, params, ports, manifest, source scan for data access / clock / global RNG / dynamic code), examples, generated contract tests (4 synthetic cases × default and bound params, input-mutation check), determinism, leakage (Source restatement check), canary (skipped until Phase 2), trust.
+  * In-memory `Library` with search, describe and catalog.
+* 54 tests in `tests/unit/sdk/`, with fixtures for 7 good items and 20 bad items that each break one rule.
+* Seeded `tests/unit/system/test_scenario_generator.py::test_block_bootstrap_generator_passing`, which depended on numpy's global RNG state and failed depending on test order.
+* `SDK_CONTRACT.md` updated to match the implementation (source scan scope, Source long format, Weights gross limit checked by the platform at run time, gate details, implementation status §16) and adds open question §13.5 on evaluation cadence.
+
+---
+
 ## [Architecture Revision — Library, Graphs, Fixed Audit] - 2026-12-02
 
 ### Simulation fix (commit `0a59a1b3`, branch `fix/order-execution`)

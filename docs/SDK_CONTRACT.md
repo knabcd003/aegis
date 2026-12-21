@@ -1,4 +1,4 @@
-# Aegis Library SDK — Contract (Draft v0.1, 2026-12-02)
+# Aegis Library SDK — Contract (Draft v0.1, 2026-12-02; updated 2026-12-20 to match `aegis_sdk` 0.1.0)
 
 > Companion to [`PIVOT_BLUEPRINT.md`](./PIVOT_BLUEPRINT.md). This document defines what a library item is, how items connect, how a system graph is executed, and what the platform records at every connection. It is the contract a coding agent follows when it wraps new software into the library.
 
@@ -46,7 +46,7 @@ The type system is deliberately small. Every type is keyed by decision date and,
 | `MarketSeries` | Series: dates → float | float | Market-level number (VIX, SPY distance from 200d SMA, yield spread) |
 | `RegimeSeries` | Series: dates → category | category (string from a declared set) | Market state label |
 | `EventStream` | List of events with `available_at`, `ticker`, `payload` | n/a (Sources only) | Filings, news, insider trades, earnings revisions |
-| `Weights` | n/a (terminal) | Series: ticker → weight ≥ 0, `sum ≤ max_gross` | Target portfolio. The only thing a system hands to the platform |
+| `Weights` | DataFrame: dates × tickers, float | Series: ticker → weight ≥ 0, finite | Target portfolio. A system's single output; Blocks may also take it as input (e.g. volatility scaling). The gross limit `max_gross` is checked by the platform at run time, not at registration, so over-allocation shows up in the audit instead of being hidden |
 
 ### 2.1 The key rule: produce one row, consume the whole history
 
@@ -68,7 +68,7 @@ outputs = {"returns": Port(ScoreFrame, unit="fraction", description="63-day tota
 
 ### 2.3 Warmup
 
-Items declare `min_history` (in trading days) for each input. The executor starts evaluating the graph early enough that every node has its declared history at the first tradable decision date. Rows produced during warmup are traced but never traded.
+Items declare `min_history` for each input: the number of **rows** of that input they need. It is an int or an arithmetic expression over params, e.g. `"lookback + 1"` or `"max(fast, slow)"` (ints, param names, `+ - * //`, `max()`, `min()`). Rows of Source data are trading days; rows of a Block's output are evaluation dates (see §13.5). The executor starts evaluating the graph early enough that every node has its declared history at the first tradable decision date. Rows produced during warmup are traced but never traded.
 
 ---
 
@@ -98,7 +98,7 @@ class TrailingReturn(Block):
         tags=["momentum", "price"],
     )
 
-    inputs = {"prices": Port(PriceFrame, min_history="lookback+1")}
+    inputs = {"prices": Port(PriceFrame, min_history="lookback + 1")}
     outputs = {"returns": Port(ScoreFrame, unit="fraction")}
 
     class Params(BlockParams):          # BlockParams sets extra="forbid"
@@ -124,13 +124,15 @@ Registration fails unless the manifest has all of:
 
 ### 3.2 What a Block may not do
 
-Checked statically at registration (AST scan) and enforced at runtime:
+Checked statically at registration. The scan covers the item class, every user-defined ancestor class (inherited methods run too), each of their modules' top-level imports, and every module-level helper function the class refers to.
 
-- No imports of connectors, network libraries, or file I/O. Data comes only from input ports.
-- No reading the clock (`datetime.now`, `time.time`, `date.today`).
-- No global random state. Use `ctx.rng` (seeded per run, node and date).
+- No imports of connectors, network libraries, the filesystem, subprocesses or `pickle` (`requests`, `socket`, `yfinance`, `os`, `pathlib`, `sqlite3`, `subprocess`, `engines.data_ingestion`, …), and no `open()`. Data comes only from input ports. Items with `trust="external"` are exempt from these import rules only (they will run in a subprocess).
+- No reading the clock (`datetime.now`, `date.today`, `pd.Timestamp.now`, `time.time`, …). Applies to every item, Sources included.
+- No global random state: no `random` module, no `np.random.*` except an explicitly seeded `np.random.default_rng(seed)`. Use `ctx.rng` (seeded per run, node and date).
+- No `eval`, `exec`, `compile`, `__import__`.
 - No calling other Blocks. Composition happens in the graph, never inside an item.
 - Must be deterministic: the same inputs, params, state and seed give the same outputs.
+- Must not modify its inputs. Edge histories are shared by every consumer of that edge.
 
 ### 3.3 The context object
 
@@ -173,16 +175,28 @@ Rules:
 
 ```python
 class YFinancePrices(Source):
-    provides = PriceFrame
+    outputs = {"prices": Port(PriceFrame)}      # exactly one output, no inputs
 
-    def load(self, request: SourceRequest) -> TimestampedFrame:
-        """Return rows with an `available_at` timestamp for each (date, ticker)."""
+    def load(self, request: SourceRequest, params) -> pd.DataFrame:
+        """Long format: one row per (date, ticker) with an available_at timestamp."""
 ```
+
+Required long-format columns by type (the executor pivots them into the history shape):
+
+| Provides | Columns |
+| :--- | :--- |
+| `PriceFrame` | `date`, `ticker`, `available_at`, and at least one of `open/high/low/close/adj_close/volume` |
+| `ScoreFrame` | `date`, `ticker`, `available_at`, `value` |
+| `MarketSeries` | `date`, `available_at`, `value` |
+| `EventStream` | `available_at`, `ticker`, plus any payload columns |
+
+A Source's manifest examples are `SourceExample(request=SourceRequest(...))`. The gates call `load` on them, so they should be small.
 
 - Every row a Source returns carries `available_at`. For daily bars that is the session close. For filings it is the public disclosure timestamp (`public_disclosure_ts`, as in `engines/data_ingestion/`).
 - The executor slices by `available_at ≤ decision time`. Sources never slice themselves.
 - Sources are cached on disk by request fingerprint, so re-runs are offline and deterministic.
-- **Restatement check** (registration gate): loading with `end = t` and then slicing at `t` must equal loading with `end = t + k` and slicing at `t`. A Source that fails this one leaks future revisions into the past.
+- **Restatement check** (registration gate): loading with `end = t` and keeping rows with `available_at` before the end of day `t` must equal the same slice of a load with `end = t + 30 days`. A Source that fails this leaks later revisions (restated fundamentals, back-adjusted prices) into the past.
+- `available_at` must never be earlier than a row's own `date`.
 
 ---
 
@@ -212,13 +226,13 @@ The serialization boundary for `external` items doubles as the trace boundary, s
 
 A new item enters the library only if every gate passes. Failures come back as structured messages the coding agent can act on.
 
-1. **Static**: manifest complete (§3.1); ports use known types; Params subclass `BlockParams`; AST scan for forbidden imports, clock reads and global RNG (§3.2).
-2. **Examples**: every manifest example runs and matches its declared output.
-3. **Generated contract tests**: the SDK builds synthetic inputs from the declared port types (random-walk prices, NaN bars, a single ticker, a missing ticker, minimum history) and checks that outputs have the declared type, index and dtype, and that `Weights` stay within `max_gross`.
-4. **Determinism**: two runs with the same seed must give byte-identical outputs.
-5. **Leakage**: the restatement check for Sources (§5) and the purged-label check for Models (§4).
-6. **Canary**: the item runs inside a reference graph over one year of cached data, without errors or NaN explosion.
-7. **Trust classification**: assigns `core`, `wrapped` or `external` (§7).
+1. **Static**: id is snake_case and version is semver; required methods exist; manifest complete (§3.1); ports use known types, outputs are emittable, `RegimeSeries` ports declare categories, `min_history` expressions are valid; Params subclass `BlockParams`, keep `extra="forbid"`, and every param has a default and description, with both bounds for numeric ones; source scan (§3.2). Fatal problems here (e.g. no manifest) skip the remaining gates.
+2. **Examples**: every manifest example runs on a copy of its inputs and matches its declared output; Model examples supply labels for `fit`.
+3. **Generated contract tests**: the SDK builds synthetic inputs from the declared port types for four cases (normal, NaN holes including a ticker missing at the end, a single ticker, exactly `min_history` rows), and runs them with default params and with every numeric param at its lower and then upper bound. Outputs must have the declared names, types, index and dtype, the item must not raise, and it must not modify its inputs. For Sources: required columns, tickers and dates within the request, no duplicates, `available_at ≥ date`.
+4. **Determinism**: two runs with fresh instances and the same seed must give identical outputs (by fingerprint). Catches hidden state, not only randomness.
+5. **Leakage**: the restatement check for Sources (§5). Blocks pass by construction. The purged-label check for Models moves to the platform, which builds the labels (Phase 3).
+6. **Canary**: the item runs inside a reference graph over one year of cached data, without errors or NaN explosion. *Not yet implemented: needs the graph executor (Phase 2). Reported as skipped.*
+7. **Trust classification**: `core` is allowed only for modules under `library/` or `aegis_sdk/`; `external` relaxes the import rules and will run in a subprocess.
 
 These replace the five gates in `engines/vcl/registry.py`. Today those mostly check that schemas compile.
 
@@ -340,6 +354,7 @@ These are exposed as Python functions and as MCP tools. The conversational agent
 2. **Vectorized fast path.** Per-decision-date evaluation is simple and PIT-safe but slower. A later vectorized executor is allowed only if it reproduces per-date outputs exactly on the reference suite.
 3. **Multi-asset-class types.** Futures, FX and options need extra port types (contract roll, greeks). Out of scope for v0.1.
 4. **Universe selection as a node.** Today the universe is fixed per system. A screening Source with PIT membership would make it a graph decision.
+5. **Evaluation cadence.** If the graph is evaluated only on decision dates, a Block's output edge has one row per decision date, so a "20-row" smoothing window means 20 rebalances, and its meaning changes when an agent changes the schedule. The alternative is to evaluate every node on every trading day and use the schedule only to decide when `Weights` are traded. That keeps every lookback in trading days, gives daily Glass Box traces, and resolves question 1, at the cost of more calls for `llm` items (mitigated by caching). Recommended: daily evaluation. To be decided before the Phase 2 executor.
 
 ---
 
@@ -362,3 +377,21 @@ That `max_gross` value is only for this test. The reference config allocates 3 �
 | Order execution and NAV in `SimulationLoop` | Platform `ExecutionEngine`, which takes `Weights` |
 | `AegisConfig.signal_gate` / `position_sizing` / `agent` | The system graph |
 | `AegisConfig.sandbox` | Platform run settings |
+
+---
+
+## 16. Implementation status (`aegis_sdk` 0.1.0)
+
+| Contract section | Module |
+| :--- | :--- |
+| Port types (§2) | `aegis_sdk/types.py` |
+| Ports, `min_history` expressions (§2.2–2.3) | `aegis_sdk/ports.py` |
+| `BlockParams` (§3) | `aegis_sdk/params.py` |
+| `Manifest`, `Example`, `SourceExample`, `SourceRequest` (§3.1, §5) | `aegis_sdk/manifest.py` |
+| `Context` (§3.3) | `aegis_sdk/context.py` |
+| `Block`, `Model`, `Label`, `Source` (§1, §4, §5) | `aegis_sdk/items.py` |
+| Registration gates (§8) | `aegis_sdk/gates/` (`check(item)` returns a `GateReport`) |
+| Library search / describe / catalog (§12, partial) | `aegis_sdk/library.py` (in-memory) |
+| Fingerprints (§11) | `aegis_sdk/hashing.py` |
+
+Not yet built: graph format and validation (§9), executor and tracing (§11), `ctx.llm` (§6), subprocess sandbox (§7), canary gate, persistent `library/` and `catalog.json`. Tests: `tests/unit/sdk/`.
