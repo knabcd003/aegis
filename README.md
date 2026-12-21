@@ -1,341 +1,78 @@
-# Aegis AI — Autonomous Multi-Agent Trading System
+# Aegis AI — Autonomous Strategy Synthesis, Auditing & Recursive Self-Improvement Lab
 
-> An autonomous trading prototype powered by a multi-agent architecture using **LangGraph**, **Claude 3.5 Sonnet**, and **Alpaca Paper Trading**. Features a real-time React dashboard with WebSocket telemetry, natural language strategy configuration, and actionable AI-driven trade alerts.
-
-⚠️ **This system operates exclusively in Alpaca's Paper Trading environment. No real money is ever at risk.**
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Architecture](#architecture)
-- [Agent Breakdown](#agent-breakdown)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Setup & Installation](#setup--installation)
-- [Usage](#usage)
-- [API Reference](#api-reference)
-- [Frontend Dashboard](#frontend-dashboard)
-- [Configuration](#configuration)
-- [Testing](#testing)
+> **[STRATEGY LAB — 2026-12-01, revised 2026-12-02]**  
+> Aegis is a lab where agents assemble trading systems from a library of black-box components, a fixed audit platform measures every system and traces every connection, and agents use those traces to improve the systems. The retail "Sentinel" / Signal Card / intake-form product is retired.  
+> **Start here:** [`docs/PIVOT_BLUEPRINT.md`](./docs/PIVOT_BLUEPRINT.md) *(canonical source of truth)*
 
 ---
 
-## Overview
+## Documentation Map
 
-Aegis is an end-to-end autonomous trading system that researches stocks, calculates optimal position sizes using the **Kelly Criterion**, generates structured investment theses via an LLM, and executes paper trades — all orchestrated through a directed acyclic graph (DAG) of specialized AI agents.
-
-The system is designed with a **human-in-the-loop** approval step: the AI agents research and recommend, but the user clicks **"Approve & Execute"** to confirm any trade.
-
-### Key Features
-
-- **Multi-Agent Pipeline** — Researcher → Quant → Analyst, orchestrated via a **Manifest-Based DAG**
-- **Pre-Flight Health Audit** — High-fidelity resource and latency check (Memory + inference readiness)
-- **Fractional Kelly Criterion** — Pure mathematical position sizing (no LLM hallucinations for risk math)
-- **LLM-Powered Thesis Generation** — Claude 3.5 Sonnet / Qwen 3 (Ollama) thesis generation with built-in constraint enforcement
-- **Sentinel Monitor** — Passive agent that watches open positions and auto-exits on broken theses
-- **Dual Memory** — SQLite for trade execution logs + ChromaDB for semantic investment thesis retrieval
-- **Dynamic Mesh Configuration** — Define agent sequences and routing directly in strategy JSON manifests
-- **Real-Time Dashboard** — React + TypeScript frontend with WebSocket-powered live agent telemetry
+| Document | Purpose |
+| :--- | :--- |
+| **[`docs/PIVOT_BLUEPRINT.md`](./docs/PIVOT_BLUEPRINT.md)** | Canonical architecture: library + SDK, agent-assembled graphs, fixed audit platform, agent self-improvement, interface, build order, reference result. |
+| **[`docs/SDK_CONTRACT.md`](./docs/SDK_CONTRACT.md)** | The contract for library items and system graphs: port types, manifests, PIT context, Models, tracing, registration gates. |
+| **[`docs/CODEBASE_TRANSITION_MAP.md`](./docs/CODEBASE_TRANSITION_MAP.md)** | Where every existing module ends up, layer by layer, and what has to change. |
+| **[`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md)** | Free-tier and local LLM providers, and the agent roles. |
+| **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** | Architectural changelog. |
+| **[`docs/archive/legacy_v7_v10/`](./docs/archive/legacy_v7_v10/README_ARCHIVED.md)** | Archived v7–v10 Sentinel / Signal Card / intake specs and design references (reference only). |
 
 ---
 
-## Architecture
+## How It Works
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    React Dashboard (Vite)                │
-│  TopBar │ Dashboard │ Strategy Config │ Asset Terminal   │
-│         │ + Alerts  │ (JSON Manifest) │ (Approve/Exec)  │
-└────────────────────────┬────────────────────────────────┘
-                         │ REST + WebSocket
-                         ▼
-┌─────────────────────────────────────────────────────────┐
-│                 FastAPI Gateway (api.py)                 │
-│  /portfolio  /alerts  /run-analysis  /update-philosophy │
-│  /execute-approved-trade    /stream-logs (WS)           │
-└────────────────────────┬────────────────────────────────┘
-                         │
-          ┌──────────────┼──────────────┐
-          ▼              ▼              ▼
-   ┌────────────┐ ┌───────────┐ ┌────────────┐
-   │ Researcher │→│   Quant   │→│  Analyst   │
-   │  (Data)    │ │  (Math)   │ │  (Mesh)     │
-   └────────────┘ └───────────┘ └────────────┘
-          │              │              │
-          ▼              ▼              ▼
-   ┌──────────┐   ┌───────────┐  ┌──────────┐
-   │ Alpaca   │   │  Kelly    │  │ Ollama   │
-   │ FMP APIs │   │  Criterion│  │ Qwen 3   │
-   └──────────┘   └───────────┘  └──────────┘
-                                       │
-                         ┌─────────────┼──────────┐
-                         ▼             ▼          ▼
-                   ┌──────────┐ ┌──────────┐ ┌────────┐
-                   │ ChromaDB │ │  SQLite  │ │ Alpaca │
-                   │ (Theses) │ │ (Trades) │ │ (Exec) │
-                   └──────────┘ └──────────┘ └────────┘
-```
+1. **Library + SDK.** Data sources, transforms, ML models and regressions are wrapped as typed black boxes with agent-facing manifests (`aegis_sdk/`, in progress). A coding agent can wrap new open-source software into the library.
+2. **Systems are graphs.** Agents (or you, by hand) connect library items into a system graph that outputs target portfolio weights. There is no fixed pipeline.
+3. **Fixed audit platform.** Every system gets the same point-in-time backtest, sealed 20% holdout, walk-forward, 50-run scenario battery, metrics, deterministic gate and MLflow ledger, plus a Glass Box trace of every value crossing every connection.
+4. **Self-improvement.** Agents read in-sample traces, find the node or connection causing a problem, make one change, re-run, and keep it only if it helps.
+5. **Interface.** A conversational agent is the main way in; every run has its own audit page; manual configuration is always available; MCP exposes the same tools to external agents.
+
+**Current state:** the simulation, metrics, walk-forward, scenario battery and MLflow logging work on the legacy `AegisConfig` path. The SDK core is being built now (Phase 1 of the build order).
 
 ---
 
-## Agent Breakdown
+## Running Locally (Current State)
 
-| Agent | Role | LLM? | Description |
-|-------|------|------|-------------|
-| **Researcher** | Data Collection | No | Pulls 30-day price history from Alpaca/YFinance and fundamental metrics. |
-| **Quant** | Position Sizing | No | Pure math engine. Calculates fractional Kelly Criterion allocation. |
-| **Analyst** | Mesh Orchestrator | Yes | LangGraph-powered mesh that runs the full agent pipeline (Analyst -> Risk Manager) based on JSON manifests. |
-| **Risk Manager** | Guardrail | Yes | Evaluates proposals against macro/portfolio constraints. Can veto trades. |
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Agent Orchestration | LangGraph (StateGraph with conditional routing) |
-| LLM | Claude 3.5 Sonnet (via LangChain Anthropic) |
-| Market Data | Alpaca Trade API, Financial Modeling Prep (FMP) |
-| Trade Execution | Alpaca Paper Trading API |
-| Vector Memory | ChromaDB (cosine similarity, persistent storage) |
-| Relational Memory | SQLite (trade execution logs) |
-| Backend API | FastAPI + Uvicorn (REST + WebSocket) |
-| Frontend | React + TypeScript (Vite), Recharts |
-| Configuration | JSON state file with NLP parsing via Claude |
-
----
-
-## Project Structure
-
-```
-Aegis_AI/
-├── agents/                  # AI agent implementations
-│   ├── researcher.py        # Market data collection agent
-│   ├── quant.py             # Kelly Criterion position sizing
-│   ├── analyst.py           # LLM thesis generation + trade execution
-│   └── sentinel.py          # Portfolio monitoring agent
-├── config/
-│   ├── manager.py           # ConfigManager (load/save JSON state)
-│   └── user_preferences.json# User-defined strategy constraints
-├── frontend/                # React + TypeScript dashboard
-│   ├── src/
-│   │   ├── App.tsx          # Main router (Dashboard, Config, etc.)
-│   │   └── components/
-│   │       ├── Dashboard.tsx      # Main view with chart + alerts + holdings
-│   │       ├── TopBar.tsx         # Portfolio metrics + "Run Market Scan"
-│   │       ├── Holdings.tsx       # Open positions table
-│   │       ├── TerminalStream.tsx # WebSocket-powered live agent logs
-│   │       ├── AssetTerminal.tsx  # Deep-dive thesis + quant view
-│   │       ├── StrategyConfig.tsx # Manual + AI config form
-│   │       ├── Sidebar.tsx        # Navigation sidebar
-│   │       ├── ApiManagement.tsx  # API key management view
-│   │       └── Performance.tsx    # Performance analytics view
-│   └── package.json
-├── graph/
-│   └── workflow.py          # LangGraph DAG definition (Researcher→Quant→Analyst)
-├── memory/
-│   ├── db_helpers.py        # MemoryManager (SQLite + ChromaDB)
-│   └── vector_store/        # ChromaDB persistent storage
-├── tools/
-│   ├── calculators.py       # Kelly Criterion, SMA, ATR stop-loss math
-│   └── market_api.py        # AlpacaClient + FMPClient wrappers
-├── tests/
-│   └── test_calculators.py  # Unit tests for math functions
-├── api.py                   # FastAPI gateway (REST + WebSocket endpoints)
-├── main.py                  # CLI entrypoint (trade / monitor commands)
-├── requirements.txt         # Python dependencies
-├── .env.example             # Environment variable template
-└── .gitignore
-```
-
----
-
-## Setup & Installation
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 18+
-- An [Alpaca](https://alpaca.markets/) Paper Trading account
-- An [Anthropic](https://console.anthropic.com/) API key
-- A [Financial Modeling Prep](https://financialmodelingprep.com/) API key
-
-### 1. Clone the Repository
+### 1. Environment Setup
 
 ```bash
-git clone https://github.com/knabcd003/aegis.git
-cd aegis
-```
-
-### 2. Backend Setup
-
-```bash
-# Create and activate virtual environment
 python3 -m venv venv
 source venv/bin/activate
-
-# Install dependencies
 pip install -r requirements.txt
-pip install fastapi uvicorn
-```
-
-### 3. Environment Variables
-
-Copy the example file and fill in your API keys:
-
-```bash
 cp .env.example .env
 ```
 
-Edit `.env` with your credentials:
+Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md) for current provider guidance):
+- `GEMINI_API_KEY` (Google AI Studio — 1M context, 500 RPD free)
+- `GROQ_API_KEY` (Groq LPUs — fast structured reasoning)
+- `CEREBRAS_API_KEY` (Cerebras — ~1M tokens/day free)
+- `OPENROUTER_API_KEY` (OpenRouter `:free` overflow)
+- Optional: `NVIDIA_NIM_API_KEY`, `MISTRAL_API_KEY`, local `ollama` (`qwen3:8b`)
 
-```env
-ANTHROPIC_API_KEY=sk-ant-...
-ALPACA_API_KEY=PK...
-ALPACA_SECRET_KEY=...
-ALPACA_BASE_URL=https://paper-api.alpaca.markets
-FMP_API_KEY=...
+### 2. Run End-to-End Verification Pipeline
+
+```bash
+./venv/bin/python scripts/run_e2e_evidence.py \
+  config/saved_strategies/sector_rotation.json \
+  config/gate_thresholds/sector_rotation_v1.json
 ```
 
-### 4. Frontend Setup
+### 3. Run API & Glass Box Audit Console
 
+**Terminal 1 — FastAPI Backend (`http://localhost:8000`):**
+```bash
+./venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+
+**Terminal 2 — React Frontend (`http://localhost:5173/glass-box`):**
 ```bash
 cd frontend
 npm install
+npm run dev -- --host 0.0.0.0 --port 5173
 ```
 
-### 5. Start the Application
-
-Open two terminal windows:
-
-**Terminal 1 — Backend API:**
-```bash
-source venv/bin/activate
-python api.py
-# → Runs on http://localhost:8000
-```
-
-**Terminal 2 — Frontend Dashboard:**
-```bash
-cd frontend
-npm run dev
-# → Runs on http://localhost:5173
-```
-
----
-
-## Usage
-
-### Web Dashboard (Recommended)
-
-1. **Open** `http://localhost:5173` in your browser
-2. **Configure** your strategy via the **Strategy Config** tab:
-   - **Manual Entry**: Select philosophy (Value/Growth/Momentum/Contrarian), set P/E caps, approved sectors, risk tolerance, max position size, and deployment amount
-   - **AI Assistant**: Describe your strategy in plain English (e.g., *"I have $50,000 to deploy. Focus on undervalued tech stocks with a P/E under 20. Moderate risk."*) — the AI parses this into strict constraints
-3. **Click "Save & Deploy"** to sync constraints to the backend
-4. **Click "RUN MARKET SCAN"** in the top bar to trigger the full Researcher → Quant → Analyst pipeline
-5. **Watch the Terminal** panel for real-time agent output streamed via WebSocket
-6. **Review Alerts** — the Dashboard surfaces actionable AI-generated BUY/SELL signals
-7. **Click into a holding** to open the Asset Terminal deep-dive view
-8. **Click "Approve & Execute"** to confirm and execute the paper trade
-
-### CLI (Advanced)
+### 4. Run Tests
 
 ```bash
-# Run the full pipeline for a specific ticker
-python main.py trade --ticker AAPL
-
-# Run the Sentinel portfolio monitor
-python main.py monitor
+./venv/bin/pytest tests/ -v
 ```
-
-### Sentinel Cron Job (Automated Monitoring)
-
-To run the Sentinel agent automatically during market hours, add this to your crontab (`crontab -e`):
-
-```bash
-0 15 * * 1-5 cd /path/to/Aegis_AI && /path/to/venv/bin/python main.py monitor
-```
-
-This sweeps all open positions at 3:00 PM EST every weekday.
-
----
-
-## API Reference
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/health` | Health check |
-| `GET` | `/api/portfolio/metrics` | Live portfolio value, daily P&L, cash balance |
-| `GET` | `/api/portfolio/holdings` | Current open positions from Alpaca |
-| `GET` | `/api/agents/status` | Current status of all agents |
-| `GET` | `/api/alerts` | Actionable AI buy/sell alerts |
-| `POST` | `/api/update-philosophy` | Update strategy config (structured JSON) |
-| `POST` | `/api/update-philosophy-nl` | Update strategy config (natural language → AI parsing) |
-| `POST` | `/api/run-analysis` | Trigger LangGraph pipeline for a ticker |
-| `POST` | `/api/execute-approved-trade` | Execute an approved paper trade |
-| `WS` | `/api/stream-logs` | Real-time agent telemetry stream |
-
----
-
-## Frontend Dashboard
-
-The dashboard features a dark, terminal-inspired aesthetic:
-
-- **Top Bar** — Live portfolio metrics (total value, daily P&L, cash) + "RUN MARKET SCAN" trigger
-- **Chart Panel** — Approximated candlestick chart with moving average overlay
-- **Actionable Alerts** — Color-coded BUY (green) / SELL (red) recommendations with confidence scores
-- **Holdings Table** — Interactive table of open positions; click any row to deep-dive
-- **Terminal Stream** — Real-time WebSocket feed of agent execution logs
-- **Asset Terminal** — Full thesis view + quant optimization data + "Approve & Execute" button
-- **Strategy Config** — Dual-mode (Manual / AI Assistant) configuration form
-
----
-
-## Configuration
-
-Strategy constraints are stored in `config/user_preferences.json`:
-
-```json
-{
-  "philosophy": "value",
-  "max_pe_ratio": 15,
-  "sectors": ["tech", "healthcare"],
-  "risk_tolerance": "moderate",
-  "max_position_size_pct": 0.10,
-  "deployment_amount": 50000
-}
-```
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `philosophy` | `string` | `value`, `growth`, `momentum`, or `contrarian` |
-| `max_pe_ratio` | `float` | Hard cap on forward P/E ratio; stocks above this are rejected |
-| `sectors` | `string[]` | Approved sectors for investment |
-| `risk_tolerance` | `string` | `conservative`, `moderate`, or `aggressive` (affects stop-loss width) |
-| `max_position_size_pct` | `float` | Max % of portfolio for a single position (decimal, e.g. `0.10` = 10%) |
-| `deployment_amount` | `float` | Total capital in USD available for deployment |
-
-These constraints are enforced at multiple levels:
-- **Quant Agent** clamps Kelly Criterion output to `max_position_size_pct`
-- **Analyst Agent** LLM prompt includes philosophy and P/E constraints; will output `REJECTED` for violations
-- **Sentinel Agent** validates existing positions against the original thesis
-
----
-
-## Testing
-
-```bash
-# Run unit tests
-pytest tests/ -v
-```
-
-Current test coverage includes the `TradingCalculators` module (Kelly Criterion, SMA, ATR stop-loss/take-profit calculations).
-
----
-
-## License
-
-This project is for educational and demonstration purposes only. Not financial advice.

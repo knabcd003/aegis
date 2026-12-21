@@ -1,0 +1,48 @@
+# Aegis AI Global Changelog
+
+This document tracks major architectural shifts across the Aegis AI platform. Legacy v7–v10 records are preserved in [`docs/archive/legacy_v7_v10/CHANGELOG.md`](./archive/legacy_v7_v10/CHANGELOG.md).
+
+---
+
+## [Architecture Revision — Library, Graphs, Fixed Audit] - 2026-12-02
+
+### Simulation fix (commit `0a59a1b3`, branch `fix/order-execution`)
+* `rebalance_schedule` was missing from `SignalGateConfig` and silently dropped, so every run rebalanced on Fridays only.
+* BUY orders queued ahead of same-day SELLs failed the cash check and filled days later at stale prices. Order execution now lives in one helper shared by `run()` and `run_fold()`: SELLs before BUYs, oversized BUYs resized to cash, unfillable BUYs cancelled with a recorded reason.
+* New reference: sector rotation twice-weekly, MLflow run `7247d8b39c15487b8a7333af1b6eeda4`. All earlier sector rotation baselines are invalid.
+
+### Docs
+* Rewrote [`PIVOT_BLUEPRINT.md`](./PIVOT_BLUEPRINT.md): content library + SDK, agent-assembled graph systems, fixed audit platform with Glass Box edge tracing, agent self-improvement. The fixed pipeline and `v1 → v2` upgrades are removed.
+* Added [`SDK_CONTRACT.md`](./SDK_CONTRACT.md) (draft v0.1): item kinds, port types, manifests, PIT context, Models and refits, tracing, registration gates, graph format, acceptance test.
+* 2026-12-20: rewrote [`CODEBASE_TRANSITION_MAP.md`](./CODEBASE_TRANSITION_MAP.md) layer by layer; updated agent roles in [`MODELS_AND_AGENTS_2026.md`](./MODELS_AND_AGENTS_2026.md) (assembler, diagnostician, improver, library wrapper; FinDebate on demand only) and marked its free-tier numbers as not re-verified; refreshed the README.
+
+---
+
+## [Pivot — Strategy Lab Architecture] - 2026-12-01
+
+### Strategic Pivot: From Retail "Sentinels" to Recursive Strategy Lab
+Retired the outdated retail-facing product paradigm (Sentinels, 15-minute Signal Cards, 10-stage financial advisor intake, and OpenClaw sidecar monitoring) in favor of a **pure technical playground for strategy synthesis, auditing, and recursive self-improvement**, designed for MCP-native integration.
+
+**What Changed:**
+* **Terminology & Product Focus:** Replaced "Sentinels" and "Signal Cards" with **Strategy Systems**, **MLflow Experiment Lineage**, **Quantitative Failure Autopsies**, and an automated **Recursive Self-Improvement Loop**.
+* **Docs Overhaul:**
+  * Archived all v7–v10 retail/intake/design docs to [`docs/archive/legacy_v7_v10/`](./archive/legacy_v7_v10/README_ARCHIVED.md).
+  * Published [`docs/PIVOT_BLUEPRINT.md`](./PIVOT_BLUEPRINT.md) as the new canonical source of truth.
+  * Published [`docs/CODEBASE_TRANSITION_MAP.md`](./CODEBASE_TRANSITION_MAP.md) detailing exact Keep / Refactor / Rebuild / Retire status for every module.
+  * Published [`docs/MODELS_AND_AGENTS_2026.md`](./MODELS_AND_AGENTS_2026.md) auditing stale `config/llm_providers.yaml` aliases, late-2026 free-tier providers (Google AI Studio, NVIDIA NIM, Cerebras, GroqCloud, OpenRouter `:free`, Mistral dev credits, Ollama), and an 8-role MCP-ready agent topology.
+
+---
+
+## [Pre-Pivot Verification & Simulation Fixes] - 2026-08 to 2026-11
+
+### Simulation Spine Hardening
+* Fixed market holiday zero-price artifact in `engines/simulation/loop.py` (filtered to actual NYSE trading dates).
+* Fixed live equity position sizing (`max_position_pct * daily_nav`) and reordered `daily_nav` snapshots strictly post-fill, eliminating synthetic sell-day collapses and buy-side spikes; added $\pm 15\%$ daily NAV return sanity check in `scripts/run_e2e_evidence.py`.
+* Replaced SMA crossover stub in `engines/fundamental/signal_gate.py` with real 63-bar 3-month trailing return rank-based rotation wired to `rebalance_schedule`.
+* Verified `sector_rotation_v1` baseline (`run_e2e_f04da20e`: 117 trades, 26 OOS, OOS Sharpe `0.4610`, FinDebate `REJECT` at 95% confidence) and diagnosed the root cause empirically (2022 bear-market wipeout: `+55.09%` in bull regimes vs `-32.74%` in bear regimes).
+* Implemented initial live `GlassBoxPage` (`frontend/src/pages/GlassBoxPage.tsx`) backed by `GET /api/audit/glass-box/latest`.
+
+---
+
+## [Legacy v7.0 – v10.0] - 2026-04 to 2026-05 (Archived)
+See [`docs/archive/legacy_v7_v10/CHANGELOG.md`](./archive/legacy_v7_v10/CHANGELOG.md) for historical intake and v6$\to$v7 transition notes.
