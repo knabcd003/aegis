@@ -4,6 +4,13 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: Run page, free background agents
+
+- **Run page** (`/runs`): open a saved run, see its pipeline, and click a connection to read the data that passed along it at any decision time. Backend: `aegis_platform/run_store.py` and `api/routers/runs.py`, read-only.
+- **`AEGIS_WORKSPACES`** in `.env` adds folders outside this repo, so private pipelines show up without being copied here.
+- **Agents run free by default** (`ask_background`): they take turns, leave a gap between calls, and wait for free limits to reset. `--fast` uses a paid model within a spending cap.
+- **Studies** can set `fee_rate`, for venues whose margin is already in the price.
+
 ## 2026-12-23: Public framework, private pipelines
 
 - **Visibility per item version**: `Manifest.visibility` is `private` unless set to `public`. This repo's library refuses private versions.

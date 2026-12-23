@@ -119,6 +119,8 @@ class RunResult:
     sources: dict[str, pd.DataFrame] = field(repr=False, default_factory=dict)
     #: Model node -> state fitted on the whole run
     states: dict[str, Any] = field(repr=False, default_factory=dict)
+    #: First and last day of the data that was loaded, so it can be loaded again to look at
+    data_window: tuple[str, str] | None = None
 
     def save(self, folder: Path | str) -> Path:
         out = Path(folder)
@@ -129,7 +131,7 @@ class RunResult:
             (h.to_frame("value") if isinstance(h, pd.Series) else h).to_parquet(out / f"rows__{name}.parquet")
         (out / "run.json").write_text(json.dumps({
             "system_id": self.system_id, "run_id": self.run_id, "graph": self.graph,
-            "source_fingerprints": self.source_fingerprints}, indent=2))
+            "source_fingerprints": self.source_fingerprints, "data_window": self.data_window}, indent=2))
         return out
 
 
@@ -275,4 +277,5 @@ def run_graph(graph: SystemGraph, library: Library, start: date, end: date, *, h
         days=[d for d in all_days if d >= first], recommendations=recs,
         edges={k: e.history() for k, e in edges.items()}, edge_trace=pd.DataFrame(edge_rows),
         node_trace=pd.DataFrame(node_rows),
-        source_fingerprints={k: fingerprint(f) for k, f in frames.items()}, sources=frames)
+        source_fingerprints={k: fingerprint(f) for k, f in frames.items()}, sources=frames,
+        data_window=(str(history_start), str(end)))

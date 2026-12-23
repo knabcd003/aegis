@@ -17,6 +17,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: 'Observe',
     items: [
       { label: 'Mission Control', icon: 'dashboard', path: '/' },
+      { label: 'Runs', icon: 'account_tree', path: '/runs' },
       { label: 'Portfolio', icon: 'account_balance', path: '/portfolio' },
       { label: 'System Health', icon: 'health_and_safety', path: '/health' },
     ],

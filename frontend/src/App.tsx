@@ -4,6 +4,8 @@ import { SetupPage } from '@/pages/SetupPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { IntakePageV10 } from '@/pages/IntakePageV10';
 import { LLMIntakePage } from '@/pages/LLMIntakePage';
+import { RunPage } from '@/pages/RunPage';
+import { RunsPage } from '@/pages/RunsPage';
 
 // Placeholder pages — will be replaced with real implementations
 function PlaceholderPage({ title, description }: { title: string; description: string }) {
@@ -36,6 +38,9 @@ function App() {
           <Route path="/" element={<PlaceholderPage title="Mission Control" description="Live feed of pipeline activity, pending signals, and deployed sentinels." />} />
           <Route path="/portfolio" element={<PlaceholderPage title="Portfolio Tracker" description="NAV charts, positions, and trade history across all deployed sentinels." />} />
           <Route path="/health" element={<PlaceholderPage title="System Health" description="Connector status, provider health, and pre-flight checks." />} />
+
+          <Route path="/runs" element={<RunsPage />} />
+          <Route path="/runs/:runId" element={<RunPage />} />
 
           {/* PIPELINE */}
           <Route path="/pipeline" element={<PlaceholderPage title="Pipeline Map" description="Live topology of the autonomous reasoning pipeline." />} />
