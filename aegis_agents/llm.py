@@ -1,8 +1,9 @@
-"""Free hosted models for agents. Only providers listed here are ever contacted.
+"""Hosted models for agents. Only providers listed here are ever contacted.
 
 ``ask_private`` is the default and the only route for real studies: its providers say they do not
 train on prompts. Models marked ``private=False`` may only be used on made-up practice markets, which
-``Improver`` enforces. There is deliberately no fallback to a paid provider.
+``Improver`` enforces. Paid models are never a fallback: they run only when named with ``ask_with``, and
+stop once the OpenRouter key has spent ``OPENROUTER_BUDGET_USD`` (default 2) in total.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import logging
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 import requests
@@ -36,6 +37,9 @@ class Model:
     private: bool  # the provider says it does not train on prompts
     max_tokens: int = 2500
     timeout: int = 120
+    paid: bool = False
+    #: Extra fields for the request body
+    extra: dict = field(default_factory=dict, hash=False)
 
     @property
     def name(self) -> str:
@@ -50,6 +54,15 @@ def _nvidia(id_: str) -> Model:
     return Model("nvidia", id_, "https://integrate.api.nvidia.com/v1/chat/completions", "NVIDIA_API_KEY", False, 8000, 240)
 
 
+def _openrouter(id_: str, private: bool = True, max_price: tuple[float, float] | None = None) -> Model:
+    """``max_price`` is dollars per million tokens in and out; giving one marks the model as paid."""
+    route = {"data_collection": "deny"} if private else {}  # only providers that do not train on prompts
+    if max_price:
+        route["max_price"] = {"prompt": max_price[0], "completion": max_price[1]}
+    return Model("openrouter", id_, "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY", private, 12000, 240,
+                 bool(max_price), {"provider": route})
+
+
 #: Tried in this order. Cloudflare serves the same model as Groq, so it comes before a weaker one.
 PRIVATE = (
     _groq("openai/gpt-oss-120b"),
@@ -57,9 +70,12 @@ PRIVATE = (
           "CLOUDFLARE_API_TOKEN", True, 4000),
     _groq("qwen/qwen3.8-27b"),
 )
+#: OpenRouter's free models often answer "busy", so this is not in the default route
+FREE_EXTRA = (_openrouter("z-ai/glm-5.3:free"),)
+PAID = (_openrouter("z-ai/glm-5.3", max_price=(1.0, 3.0)), _openrouter("deepseek/deepseek-v4.1-flash-1214", max_price=(0.3, 1.0)))
 #: NVIDIA's terms on prompts are unconfirmed, and OpenRouter classes its free models as training on them.
 PRACTICE_ONLY = (_nvidia("nvidia/nemotron-3-ultra-550b-a55b"), _nvidia("nvidia/nemotron-3.5-lightning-30b-a3b"))
-MODELS = {m.name: m for m in (*PRIVATE, *PRACTICE_ONLY)}
+MODELS = {m.name: m for m in (*PRIVATE, *FREE_EXTRA, *PAID, *PRACTICE_ONLY)}
 
 
 def _json_only(text: str) -> str:
@@ -67,6 +83,12 @@ def _json_only(text: str) -> str:
     text = re.sub(r"(?s)^.*</think>", "", text).strip()
     fenced = re.fullmatch(r"(?s)```(?:json)?\s*(.*?)\s*```", text)
     return fenced.group(1) if fenced else text
+
+
+def _within_budget(m: Model) -> bool:
+    r = requests.get("https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {os.environ[m.key]}"}, timeout=30)
+    r.raise_for_status()
+    return r.json()["data"]["usage"] < float(os.getenv("OPENROUTER_BUDGET_USD", "2"))
 
 
 def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
@@ -79,10 +101,13 @@ def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
             continue
         for _ in range(3):
             try:
+                if m.paid and not _within_budget(m):
+                    errors.append(f"{m.name}: spending cap reached")
+                    break
                 r = requests.post(m.url.format(**{n: os.environ[n] for n in names}), timeout=m.timeout,
                                   headers={"Authorization": f"Bearer {os.environ[m.key]}"},
                                   json={"model": m.id, "messages": messages, "temperature": 0.3, "max_tokens": m.max_tokens,
-                                        "response_format": {"type": "json_object"}})
+                                        "response_format": {"type": "json_object"}, **m.extra})
             except requests.RequestException as e:
                 errors.append(f"{m.name}: {type(e).__name__}")
                 break
