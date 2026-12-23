@@ -43,11 +43,10 @@ cp .env.example .env
 ```
 
 Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md) for current provider guidance):
-- `GEMINI_API_KEY` (Google AI Studio — 1M context, 500 RPD free)
-- `GROQ_API_KEY` (Groq LPUs — fast structured reasoning)
-- `CEREBRAS_API_KEY` (Cerebras — ~1M tokens/day free)
-- `OPENROUTER_API_KEY` (OpenRouter `:free` overflow)
-- Optional: `NVIDIA_NIM_API_KEY`, `MISTRAL_API_KEY`, local `ollama` (`qwen3:8b`)
+- `GROQ_API_KEY` (main provider for the improver agent)
+- `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers AI, the improver's backup)
+- `NVIDIA_API_KEY` (optional; the improver only allows it on practice markets)
+- Legacy path only: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY` (no longer free)
 
 ### 2. Run End-to-End Verification Pipeline
 

@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from aegis_agents.llm import Ask, NoModelAvailable, ask_groq
+from aegis_agents.llm import Ask, NoModelAvailable, ask_private
 from aegis_platform.graph import BEFORE_EVENT, GraphError, Node, SystemGraph, compile_graph
 from aegis_platform.study import Study, StudyError, graph_diff
 from aegis_sdk import Library, LibraryError
@@ -234,7 +234,9 @@ def design(graph: SystemGraph) -> str:
 
 
 class Improver:
-    def __init__(self, study: Study, ask: Ask = ask_groq):
+    def __init__(self, study: Study, ask: Ask = ask_private, practice: bool = False):
+        if getattr(ask, "practice_only", False) and not practice:
+            raise StudyError("this model may train on prompts, so it can only be used on practice markets")
         self.study, self.ask = study, ask
         self._diagnosis: dict[str, str] = {}
         self.log = study.dir / "agent" / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%f}.jsonl"

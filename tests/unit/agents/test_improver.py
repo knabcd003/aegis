@@ -97,18 +97,56 @@ def test_edits_touch_one_thing_and_drop_dead_nodes(study):
         Edit(op="set_param", node="price", params={"a": 1, "b": 2})
 
 
-def test_only_groq_is_contacted_and_other_keys_are_ignored(monkeypatch):
-    urls = []
+KEYS = ("GROQ_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "NVIDIA_API_KEY", "ANTHROPIC_API_KEY")
 
-    class Down:
-        ok, status_code, text, headers = False, 500, "down", {}
 
-    monkeypatch.setattr(llm.requests, "post", lambda url, **k: urls.append(url) or Down())
-    monkeypatch.setenv("GROQ_API_KEY", "x")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+class Response:
+    headers = {}
+
+    def __init__(self, status_code, content=""):
+        self.status_code, self.ok, self.text, self.content = status_code, status_code == 200, "", content
+
+    def json(self):
+        return {"choices": [{"message": {"content": self.content}}]}
+
+
+@pytest.fixture
+def posts(monkeypatch):
+    """Every request made; the host named in ``up`` answers, others are down."""
+    urls, up = [], {}
+    for k in KEYS:
+        monkeypatch.setenv(k, "x")
+
+    def post(url, **k):
+        urls.append(url)
+        return next((Response(200, c) for host, c in up.items() if host in url), Response(500))
+    monkeypatch.setattr(llm.requests, "post", post)
+    return urls, up
+
+
+def test_real_studies_only_contact_providers_that_do_not_train_on_prompts(posts):
     with pytest.raises(llm.NoModelAvailable):
-        llm.ask_groq([])
-    assert len(urls) == len(llm.MODELS) and set(urls) == {llm.URL}
+        llm.ask_private([])
+    assert {u.split("/")[2] for u in posts[0]} == {"api.groq.com", "api.cloudflare.com"}
+
+
+def test_cloudflare_takes_over_when_groq_is_down(posts):
+    posts[1]["cloudflare"] = '```json\n{"a": 1}\n```'
+    assert llm.ask_private([]) == ('{"a": 1}', "cloudflare/@cf/openai/gpt-oss-120b")
+
+
+def test_a_provider_without_a_key_is_skipped(posts, monkeypatch):
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID")
+    with pytest.raises(llm.NoModelAvailable, match="CLOUDFLARE_ACCOUNT_ID not set"):
+        llm.ask_private([])
+    assert not any("cloudflare" in u for u in posts[0])
+
+
+@pytest.mark.parametrize("model", llm.PRACTICE_ONLY, ids=lambda m: m.id)
+def test_practice_only_models_are_refused_for_real_studies(study, posts, model):
+    with pytest.raises(StudyError, match="only be used on practice"):
+        Improver(study, llm.ask_with(model.name))
+    assert Improver(study, llm.ask_with(model.name), practice=True) and not posts[0]
 
 
 def test_prompt_points_to_unused_sources(study):
