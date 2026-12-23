@@ -53,6 +53,130 @@
       "file_hash": "84cd0daacf103a28"
     },
     {
+      "key": "kalshi_contracts@1.0.0",
+      "id": "kalshi_contracts",
+      "version": "1.0.0",
+      "kind": "source",
+      "trust": "core",
+      "summary": "What each Kalshi contract in a series asks, and the line it is about.",
+      "explanation": "One row per contract, available from the moment it opened for trading. strike_type says how to read the line: 'greater' uses floor_strike, 'less' uses cap_strike and 'between' uses both. Join to kalshi_quotes on contract_id. Set series to a Kalshi series ticker. Needs no key.",
+      "failure_modes": [
+        "Results and closing times are left out on purpose, because they were not known in advance.",
+        "Contracts that opened before the requested start are missing, so start early enough.",
+        "Titles are as Kalshi shows them now; later wording changes are not tracked.",
+        "Strikes are empty for contracts that are not about a number."
+      ],
+      "cost": "deterministic",
+      "tags": [
+        "kalshi",
+        "contracts",
+        "prediction market"
+      ],
+      "visibility": "public",
+      "examples": [
+        "New York temperature contracts opened over two days"
+      ],
+      "inputs": {},
+      "outputs": {
+        "rows": {
+          "type": "Table",
+          "description": "Contracts",
+          "columns": {
+            "contract_id": "str",
+            "event_id": "str",
+            "title": "str",
+            "strike_type": "str",
+            "floor_strike": "float",
+            "cap_strike": "float"
+          }
+        }
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "series": {
+            "default": "KXHIGHNY",
+            "description": "Kalshi series ticker.",
+            "pattern": "^[A-Z0-9]+$",
+            "title": "Series",
+            "type": "string"
+          }
+        },
+        "title": "Params",
+        "type": "object"
+      },
+      "file": "kalshi_contracts/v1_0_0.py",
+      "file_hash": "89338e7cdabef65e"
+    },
+    {
+      "key": "kalshi_quotes@1.0.0",
+      "id": "kalshi_quotes",
+      "version": "1.0.0",
+      "kind": "source",
+      "trust": "core",
+      "summary": "Bid and ask over time for every Kalshi contract in a series.",
+      "explanation": "Set series to a Kalshi series ticker, such as KXHIGHNY for New York's daily high temperature. Gives the last bid and ask of each hour (or minute, or day) in dollars, available when that period ends. YES costs yes_ask; NO costs 1 - yes_bid. The middle of the two is the market's probability. Downloads live from Kalshi and needs no key; finished contracts are kept in data/kalshi.",
+      "failure_modes": [
+        "Periods Kalshi has no quote for are missing, so the latest row can be old.",
+        "A bid of 0 with an ask of 1 means nobody is quoting.",
+        "Order sizes are not included, so large positions may not fill at these prices.",
+        "Each contract needs its own download the first time, so a big series over a long period is slow.",
+        "Daily quotes hide everything that happened within the day."
+      ],
+      "cost": "deterministic",
+      "tags": [
+        "kalshi",
+        "quotes",
+        "prices",
+        "contracts",
+        "prediction market"
+      ],
+      "visibility": "public",
+      "examples": [
+        "New York temperature contracts over two days"
+      ],
+      "inputs": {},
+      "outputs": {
+        "rows": {
+          "type": "Table",
+          "description": "Quotes",
+          "columns": {
+            "contract_id": "str",
+            "event_id": "str",
+            "yes_bid": "float",
+            "yes_ask": "float"
+          }
+        }
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "series": {
+            "default": "KXHIGHNY",
+            "description": "Kalshi series ticker.",
+            "pattern": "^[A-Z0-9]+$",
+            "title": "Series",
+            "type": "string"
+          },
+          "interval": {
+            "default": "hour",
+            "description": "Time between quotes.",
+            "enum": [
+              "minute",
+              "hour",
+              "day"
+            ],
+            "title": "Interval",
+            "type": "string"
+          }
+        },
+        "title": "Params",
+        "type": "object"
+      },
+      "file": "kalshi_quotes/v1_0_0.py",
+      "file_hash": "e46d6b1a0a3d11ed"
+    },
+    {
       "key": "top_k@1.0.0",
       "id": "top_k",
       "version": "1.0.0",
