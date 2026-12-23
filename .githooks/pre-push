@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stops private items, data and secrets from being pushed. See aegis_sdk/publish.py.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python=venv/bin/python
+[ -x "$python" ] || python=python3
+exec "$python" -m aegis_sdk.publish --pre-push "$1"

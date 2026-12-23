@@ -69,3 +69,6 @@ _v6_archive/
 audit_sessions/
 prompt_patches/
 logs/
+
+# Names and folders that must never be pushed (see aegis_sdk/publish.py)
+.aegis-private

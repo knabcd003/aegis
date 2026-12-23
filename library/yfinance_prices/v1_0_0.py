@@ -19,6 +19,7 @@ class YFinancePrices(Source):
             "Tickers Yahoo does not know are missing from the output.",
             "Delisted tickers are usually missing, so fixed universes carry survivorship bias.",
         ],
+        visibility="public",
         tags=["prices", "equities", "etf"],
         examples=[SourceExample(
             description="one sector ETF, early 2019",

@@ -15,6 +15,7 @@ class EqualWeight(Block):
             "depend on how many tickers are selected; anything left over stays in cash."
         ),
         failure_modes=["Selecting more than 1 / per_position tickers allocates over 100%; the platform records and scales that."],
+        visibility="public",
         tags=["sizing", "portfolio"],
         examples=[Example(
             description="two of three selected",

@@ -16,6 +16,7 @@ class TopK(Block):
             "the ticker listed first in the universe. To select the lowest scores, negate the score upstream."
         ),
         failure_modes=["NaN scores are never selected, so fewer than K tickers can be chosen."],
+        visibility="public",
         tags=["ranking", "selection"],
         examples=[Example(
             description="top 1 of three, one undefined",

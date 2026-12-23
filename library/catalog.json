@@ -1,5 +1,5 @@
 {
-  "sdk_hash": "7c022437ec39262d",
+  "sdk_hash": "386a533f7bdb65f5",
   "items": [
     {
       "key": "equal_weight@1.0.0",
@@ -17,6 +17,7 @@
         "sizing",
         "portfolio"
       ],
+      "visibility": "public",
       "examples": [
         "two of three selected"
       ],
@@ -49,7 +50,7 @@
         "type": "object"
       },
       "file": "equal_weight/v1_0_0.py",
-      "file_hash": "d4ad0d77de6c5a8c"
+      "file_hash": "84cd0daacf103a28"
     },
     {
       "key": "top_k@1.0.0",
@@ -67,6 +68,7 @@
         "ranking",
         "selection"
       ],
+      "visibility": "public",
       "examples": [
         "top 1 of three, one undefined"
       ],
@@ -98,7 +100,7 @@
         "type": "object"
       },
       "file": "top_k/v1_0_0.py",
-      "file_hash": "38b8a673b23ecf2a"
+      "file_hash": "2c4a2470d45e1454"
     },
     {
       "key": "trailing_return@1.0.0",
@@ -119,6 +121,7 @@
         "price",
         "return"
       ],
+      "visibility": "public",
       "examples": [
         "5-day return for two tickers"
       ],
@@ -161,7 +164,7 @@
         "type": "object"
       },
       "file": "trailing_return/v1_0_0.py",
-      "file_hash": "fd25fad2a1a009b5"
+      "file_hash": "977039fe2ccf9406"
     },
     {
       "key": "yfinance_prices@1.0.0",
@@ -182,6 +185,7 @@
         "equities",
         "etf"
       ],
+      "visibility": "public",
       "examples": [
         "one sector ETF, early 2019"
       ],
@@ -201,7 +205,7 @@
         "type": "object"
       },
       "file": "yfinance_prices/v1_0_0.py",
-      "file_hash": "8afdb0964cb68fee"
+      "file_hash": "047ea79cd394036f"
     }
   ]
 }

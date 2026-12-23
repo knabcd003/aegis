@@ -27,6 +27,7 @@ class TrailingReturn(Block):
             "With min_periods below lookback, early returns cover different spans and are not comparable to later ones.",
             "Dividends are excluded because it reads close, not adjusted close.",
         ],
+        visibility="public",
         tags=["momentum", "price", "return"],
         examples=[Example(
             description="5-day return for two tickers",

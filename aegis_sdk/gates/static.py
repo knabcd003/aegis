@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from aegis_sdk.gates.report import GateResult, Issue
 from aegis_sdk.items import TRUST_LEVELS, Block, Item, Model, Source
-from aegis_sdk.manifest import COSTS, Example, Manifest, SourceExample
+from aegis_sdk.manifest import COSTS, VISIBILITIES, Example, Manifest, SourceExample
 from aegis_sdk.params import BlockParams
 from aegis_sdk.ports import Port, resolve_min_history
 from aegis_sdk.types import COLUMN_KINDS, PortType, RegimeSeries, Table
@@ -282,6 +282,8 @@ def _check_manifest(cls: type[Item]) -> list[Issue]:
                             "List NaN behavior, degenerate inputs and known biases."))
     if m.cost not in COSTS:
         issues.append(Issue("cost_unknown", f"cost '{m.cost}' is not one of {list(COSTS)}"))
+    if m.visibility not in VISIBILITIES:
+        issues.append(Issue("visibility_unknown", f"visibility '{m.visibility}' is not one of {list(VISIBILITIES)}"))
     if m.cost == "llm" and not m.llm_calls_per_date:
         issues.append(Issue("llm_calls_undeclared", "cost='llm' items must declare llm_calls_per_date",
                             "The planner uses it to keep graphs within the free-tier token budget."))

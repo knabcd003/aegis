@@ -2,7 +2,8 @@
 
 Layout: ``<root>/<item_id>/v<major>_<minor>_<patch>.py``, one item class per file, plus a
 generated ``<root>/catalog.json`` that agents search. Several roots can be loaded together,
-so a private library can live in its own repo: pass its path, or set AEGIS_LIBRARY_PATHS.
+so a private library can live in its own folder: pass its path, or set AEGIS_LIBRARY_PATHS.
+This repo's own library holds public versions only; ``aegis_sdk.publish`` moves a version there.
 
     python -m aegis_sdk.store            # run every gate and rewrite catalog.json
     python -m aegis_sdk.store PATH ...   # the same for other roots
@@ -19,7 +20,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Iterable
 
-from aegis_sdk.gates import GateReport
+from aegis_sdk.gates import GateReport, GateResult, Issue
 from aegis_sdk.items import Block, Item, Model, Source
 from aegis_sdk.library import Library, LibraryError
 
@@ -81,7 +82,7 @@ def item_files(root: Path) -> list[Path]:
 
 def load_library(roots: Iterable[Path | str] | None = None, verify: bool = False) -> Library:
     """Load every item. Gates re-run only for files (or an SDK) changed since the catalog was built."""
-    lib, sdk = Library(), _sdk_hash()
+    lib, sdk, seen, loaded = Library(), _sdk_hash(), {}, set()
     for root in map(Path, roots if roots is not None else library_roots()):
         if not root.is_dir():
             raise LibraryError(f"library root {root} does not exist")
@@ -89,6 +90,12 @@ def load_library(roots: Iterable[Path | str] | None = None, verify: bool = False
         cat = json.loads(cat_path.read_text()) if cat_path.exists() else {}
         known = {i["key"]: i["file_hash"] for i in cat.get("items", [])} if cat.get("sdk_hash") == sdk else {}
         for path in item_files(root):
+            place = (path.parent.name, path.name)
+            if seen.setdefault(place, _file_hash(path)) != _file_hash(path):
+                raise LibraryError(f"{path} differs from another library's copy of the same version; bump its version")
+            if place in loaded:
+                continue  # a published version, identical in both libraries
+            loaded.add(place)
             cls = _item_in(path, root)
             if not verify and known.get(cls.key()) == _file_hash(path):
                 lib.add_verified(cls)
@@ -105,6 +112,10 @@ def build_catalog(root: Path | str = DEFAULT_ROOT) -> tuple[Path, dict[str, Gate
     for path in item_files(root):
         cls = _item_in(path, root)
         reports[cls.key()] = report = lib.register(cls)
+        if root.resolve() == DEFAULT_ROOT and cls.manifest.visibility != "public":
+            report.results.append(GateResult("visibility", "fail", [Issue(
+                "private_in_public_library", f"{cls.key()} is private, but this library is public",
+                "Keep it in your own library folder, or set visibility='public' in its Manifest.")]))
         items.append({**cls.describe(), "file": str(path.relative_to(root)), "file_hash": _file_hash(path)})
     if all(r.passed for r in reports.values()):
         out = {"sdk_hash": _sdk_hash(), "items": sorted(items, key=lambda i: i["key"])}

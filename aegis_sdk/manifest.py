@@ -14,6 +14,7 @@ import pandas as pd
 
 Cost = Literal["deterministic", "ml", "llm"]
 COSTS = ("deterministic", "ml", "llm")
+VISIBILITIES = ("private", "public")
 
 
 @dataclass
@@ -62,6 +63,8 @@ class Manifest:
     tags: list[str] = field(default_factory=list)
     #: Required when cost == "llm": expected LLM calls per evaluation date.
     llm_calls_per_date: Optional[int] = None
+    #: Applies to this version only. Private versions are refused by the public library and by pushes.
+    visibility: str = "private"
 
     def describe(self) -> dict:
         out = {
@@ -70,6 +73,7 @@ class Manifest:
             "failure_modes": list(self.failure_modes),
             "cost": self.cost,
             "tags": list(self.tags),
+            "visibility": self.visibility,
             "examples": [getattr(e, "description", repr(e)) for e in self.examples],
         }
         if self.llm_calls_per_date is not None:
