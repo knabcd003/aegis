@@ -85,7 +85,7 @@ export function PipelineGraph({ run, selectedStep, selectedConnection, onStep, o
   });
   return (
     <ReactFlow
-      nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" fitView fitViewOptions={{ padding: 0.08 }} minZoom={0.2}
+      nodes={nodes} edges={edges} nodeTypes={nodeTypes} colorMode="dark" fitView fitViewOptions={{ padding: 0.08, minZoom: 0.7 }} minZoom={0.2}
       nodesDraggable={false} nodesConnectable={false} deleteKeyCode={null} zoomOnScroll={false} preventScrolling={false}
       onNodeClick={(_, n) => onStep(n.id)} onEdgeClick={(_, e) => onConnection(e.id.split('>')[0])}
       style={{ background: 'transparent' }}

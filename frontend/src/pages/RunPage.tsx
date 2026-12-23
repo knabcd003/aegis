@@ -78,7 +78,7 @@ export function RunPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h3 className="font-headline text-2xl font-light">Pipeline</h3>
-            <p className="text-sm text-[#a5a59f]">Click a line to see the data that passed along it, or a box to see what that step does.</p>
+            <p className="text-sm text-[#a5a59f]">Click a line to see the data that passed along it, or a box to see what that step does. Drag to move around.</p>
           </div>
           {run.moments.length === 0 ? <p className="text-sm text-[#ffb59e]">This run made no decisions, so its connections are empty.</p> : <div className="flex items-center gap-2 text-sm">
             <label htmlFor="moment" className="text-[#a5a59f]">Decision time</label>
