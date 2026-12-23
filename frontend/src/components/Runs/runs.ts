@@ -181,6 +181,35 @@ export interface Picks {
   rows: Record<string, Cell>[];
 }
 
+/** A first look at one output of a step. The low, middle, high, bars and common values come only with full details. */
+export interface Look {
+  ref: string;
+  port?: string;
+  total: number;
+  matched: number;
+  note: string | null;
+  columns: {
+    name: string; type: string; missing?: number; distinct?: number; low?: number; middle?: number; high?: number; bars?: number[];
+    first?: string; last?: string; common?: { value: string; count: number }[];
+  }[];
+  rows: Record<string, Cell>[];
+}
+
+export interface Inside {
+  at: string;
+  following: number | null;
+  steps: Record<string, { status: string; detail: string | null; seconds: number; outputs: Look[] }>;
+}
+
+export interface StepInside {
+  name: string;
+  at: string;
+  history: { at: string; rows: number; status: string; seconds: number }[];
+  code: string | null;
+  inputs: Look[];
+  outputs: Look[];
+}
+
 interface Loaded<T> {
   path: string | null;
   data: T | null;

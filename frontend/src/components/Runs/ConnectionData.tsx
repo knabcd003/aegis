@@ -4,11 +4,11 @@ import { show, stepTitle, useApi, when, words, type Connection, type RunDetail }
 const PAGE = 50;
 
 /** The rows that passed along one connection at one decision time. */
-export function ConnectionData({ run, from, at, onStep }: { run: RunDetail; from: string; at: string; onStep: (name: string) => void }) {
+export function ConnectionData({ run, from, at, onStep, follow = '' }: { run: RunDetail; from: string; at: string; onStep: (name: string) => void; follow?: string }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const text = useDeferredValue(search);
-  const query = new URLSearchParams({ at, search: text, offset: String(page * PAGE), limit: String(PAGE) });
+  const query = new URLSearchParams({ at, search: text, offset: String(page * PAGE), limit: String(PAGE), follow });
   const { data, error, loading } = useApi<Connection>(`/runs/${run.id}/connections/${from}?${query}`);
   const step = from.split('.')[0];
   const readers = [...new Set(run.graph.edges.filter(([a]) => a === from).map(([, b]) => b.split('.')[0]))];

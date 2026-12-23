@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ConnectionData } from '@/components/Runs/ConnectionData';
+import { MomentPicker } from '@/components/Runs/MomentPicker';
 import { PicksTable } from '@/components/Runs/PicksTable';
 import { PipelineGraph } from '@/components/Runs/PipelineGraph';
 import { StepInfo } from '@/components/Runs/StepInfo';
@@ -63,7 +64,6 @@ export function RunPage() {
   const index = asked >= 0 ? asked : run.moments.length - 1;
   const at = run.moments[index];
   const move = (i: number) => setParams((p) => { p.set('at', run.moments[i]); return p; }, { replace: true });
-  const arrow = 'rounded border border-white/15 px-2.5 py-1.5 hover:border-white/40 disabled:opacity-40';
 
   return (
     <div className="space-y-10">
@@ -80,14 +80,10 @@ export function RunPage() {
             <h3 className="font-headline text-2xl font-light">Pipeline</h3>
             <p className="text-sm text-[#a5a59f]">Click a line to see the data that passed along it, or a box to see what that step does. Drag to move around.</p>
           </div>
-          {run.moments.length === 0 ? <p className="text-sm text-[#ffb59e]">This run made no decisions, so its connections are empty.</p> : <div className="flex items-center gap-2 text-sm">
-            <label htmlFor="moment" className="text-[#a5a59f]">Decision time</label>
-            <button className={arrow} aria-label="Earlier" disabled={index === 0} onClick={() => move(index - 1)}>‹</button>
-            <select id="moment" value={index} onChange={(e) => move(Number(e.target.value))} className="rounded border border-white/15 bg-[#0e0e0c] px-3 py-1.5">
-              {run.moments.map((m, i) => <option key={m} value={i}>{when(m)}</option>)}
-            </select>
-            <button className={arrow} aria-label="Later" disabled={index === run.moments.length - 1} onClick={() => move(index + 1)}>›</button>
-          </div>}
+          <div className="flex flex-wrap items-center gap-4">
+            <MomentPicker moments={run.moments} index={index} onMove={move} />
+            {at && <Link to={`/runs/${run.id}/inside?at=${at}`} className="rounded-lg bg-[#ffb59e] px-4 py-2 text-sm font-medium text-[#3a1206] hover:bg-[#ffc7b5]">Look inside</Link>}
+          </div>
         </div>
         <div className="h-[460px] rounded-xl border border-white/10 bg-[#0e0e0c]">
           <PipelineGraph run={run} selectedStep={step} selectedConnection={connection} onStep={(n) => open('step', n)} onConnection={(r) => open('data', r)} />

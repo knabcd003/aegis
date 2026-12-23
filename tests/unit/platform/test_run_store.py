@@ -82,6 +82,43 @@ def test_run_without_decisions_still_opens(tmp_path, monkeypatch):
         r.connection("g.probs")
 
 
+def test_inside_shows_every_step_at_one_moment(run):
+    at = run.detail()["moments"][3]
+    d = run.inside(at)
+    assert set(d["steps"]) == {"games", "q", "g", "out"} and d["following"] is None and json.dumps(d, allow_nan=False)
+    assert d["steps"]["g"]["status"] == "ok" and d["steps"]["q"]["status"] == "data"
+    look = d["steps"]["g"]["outputs"][0]
+    assert look["total"] == run.connection("g.probs", at)["total"] and look["rows"] == run.connection("g.probs", at, limit=3)["rows"]
+
+
+def test_step_has_its_inputs_history_and_code(run):
+    at = run.detail()["moments"][3]
+    s = run.step("g", at)
+    assert [h["rows"] for h in s["history"]] == [8] * 10 and s["inputs"] and "class " in s["code"]
+    chance = next(c for c in s["outputs"][0]["columns"] if c["name"] == "prob_yes")
+    assert sum(chance["bars"]) == 8 and chance["low"] <= chance["middle"] <= chance["high"]
+    seen = [h["rows"] for h in run.step("q", at)["history"]]
+    assert seen == sorted(seen) and seen[3] == run.connection("q.rows", at)["total"]  # nothing newer than each moment
+    with pytest.raises(RunNotFound):
+        run.step("nope")
+
+
+KEYS = [("contract_id", {"c1", "c2"}), ("player_id", {"p1"}), ("event_id", {"e1"}), ("team", {"KC"})]
+
+
+@pytest.mark.parametrize("columns,kept", [
+    ({"contract_id": ["c1", "c3"], "event_id": ["e1", "e1"]}, [0]),  # the contract decides, not the shared game
+    ({"player_id": ["p2", "p1"], "team": ["KC", "KC"]}, [1]),  # a team mate is not the player
+    ({"receiver_id": ["p1", "p9"], "event_id": ["e7", "e1"]}, [0]),  # same id under another name
+    ({"event_id": ["e1", "e1", "e2"], "team": ["KC", "LV", "KC"]}, [0]),  # one side of one game
+    ({"weather": ["rain"]}, []),
+])
+def test_following_keeps_only_what_is_about_it(columns, kept):
+    rows = pd.DataFrame(columns)
+    assert list(run_store._only(rows, KEYS).index) == kept
+    assert len(run_store._only(rows, None)) == len(rows)
+
+
 def test_picks_include_outcomes(run):
     p = run.picks()
     assert p["total"] == 80 and {"won", "pnl", "cost"} <= set(p["rows"][0])
@@ -98,5 +135,7 @@ def test_api_returns_404_not_500(monkeypatch, run, tmp_path):
     c = TestClient(app)
     assert c.get("/api/runs").json()[0]["id"] == run.id
     assert c.get(f"/api/runs/{run.id}/connections/g.probs").json()["total"] == 8
+    assert c.get(f"/api/runs/{run.id}/inside").status_code == 200 and c.get(f"/api/runs/{run.id}/inside/g").json()["name"] == "g"
+    assert c.get(f"/api/runs/{run.id}/inside/nope").status_code == 404 and c.get(f"/api/runs/{run.id}/inside?at=garbage").status_code == 422
     assert c.get("/api/runs/nope").status_code == 404 and c.get(f"/api/runs/{run.id}/connections/nope.x").status_code == 404
     assert c.get(f"/api/runs/{run.id}/connections/g.probs?at=garbage").status_code == 422

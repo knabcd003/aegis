@@ -110,7 +110,12 @@ export function PipelinePage() {
               {p.progress && `${p.current.description} New ideas have to beat this. `}Click a box to see what it does{run ? ', or a line to see its data' : ''}.
             </p>
           </div>
-          {run && <Link to={`/runs/${run}`} className={`text-sm ${link}`}>Open its latest run</Link>}
+          {run && (
+            <div className="flex items-center gap-5 text-sm">
+              <Link to={`/runs/${run}`} className={link}>Open its latest run</Link>
+              <Link to={`/runs/${run}/inside`} className="rounded-lg bg-[#ffb59e] px-4 py-2 font-medium text-[#3a1206] hover:bg-[#ffc7b5]">Look inside</Link>
+            </div>
+          )}
         </div>
         <div className="h-[420px] rounded-xl border border-white/10 bg-[#0e0e0c]">
           <PipelineGraph run={p.current} selectedStep={step} selectedConnection={null} onStep={(name) => setOpen({ pipeline: p.id, step: name })} onConnection={(ref) => seeData?.(ref)} />

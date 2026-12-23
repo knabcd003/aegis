@@ -3,7 +3,7 @@ import { show, stepTitle, words, type Cell, type RunDetail } from '@/components/
 const link = 'text-left underline decoration-white/30 underline-offset-4 hover:decoration-white';
 
 /** What one step does, how it was set up, and how it behaved in this run. */
-export function StepInfo({ run, name, onConnection }: { run: Pick<RunDetail, 'nodes' | 'graph'>; name: string; onConnection?: (ref: string) => void }) {
+export function StepInfo({ run, name, onConnection, bare = false }: { run: Pick<RunDetail, 'nodes' | 'graph'>; name: string; onConnection?: (ref: string) => void; bare?: boolean }) {
   const step = run.nodes.find((n) => n.name === name);
   if (!step) return null;
   const incoming = run.graph.edges.filter(([, b]) => b.split('.')[0] === name);
@@ -15,10 +15,10 @@ export function StepInfo({ run, name, onConnection }: { run: Pick<RunDetail, 'no
   return (
     <section aria-label="Step details" className="space-y-6">
       <div>
-        <h3 className="font-headline text-2xl font-light">{stepTitle(run.nodes, name)}</h3>
+        {!bare && <h3 className="font-headline text-2xl font-light">{stepTitle(run.nodes, name)}</h3>}
         <p className="text-sm text-[#a5a59f]">{step.item}{step.visibility && `, ${step.visibility}`}</p>
       </div>
-      <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
+      <div className={`grid gap-x-12 gap-y-6 ${bare ? '' : 'lg:grid-cols-2'}`}>
         <div className="max-w-[65ch] space-y-3 text-sm leading-relaxed">
           {step.summary && <p className="text-base">{step.summary}</p>}
           {step.explanation && <p className="text-[#c9c7c2]">{step.explanation}</p>}

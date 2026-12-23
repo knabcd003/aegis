@@ -4,6 +4,12 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: Look inside a run
+
+- **Look inside** (`/runs/ID/inside`): the whole screen for one run. Every step shows its live data at the chosen decision time. Pick a step for what it does, what came in, what came out, how that changed over time, and its code.
+- **Follow a player or team** through every step at once. Tables that share no contract id are matched on the most specific id they do share.
+- Server: `GET /api/runs/ID/inside` and `/inside/STEP`, both read-only.
+
 ## 2026-12-23: Old backend removed
 
 - **Removed** what only served the retired product: 17 server routes, intake, live tracking, signal cards, account and key storage, and their scripts and tests. The server is now read-only.
