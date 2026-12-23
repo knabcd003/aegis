@@ -30,16 +30,16 @@ from aegis_sdk.params import BlockParams
 from aegis_sdk.ports import Port, resolve_min_history
 from aegis_sdk.types import (
     ALL_TYPES, PRICE_FIELDS, TYPES_BY_NAME, EventStream, MarketSeries, MaskFrame, PortType, PriceFrame,
-    RegimeSeries, ScoreFrame, Weights, describe_types,
+    Picks, RegimeSeries, ScoreFrame, Table, Weights, describe_types,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Block", "Model", "Source", "Item", "Label",
     "BlockParams", "Manifest", "Example", "SourceExample", "SourceRequest",
     "Port", "resolve_min_history", "Context", "fingerprint",
-    "PortType", "PriceFrame", "ScoreFrame", "MaskFrame", "MarketSeries", "RegimeSeries", "EventStream", "Weights",
+    "PortType", "PriceFrame", "ScoreFrame", "MaskFrame", "MarketSeries", "RegimeSeries", "EventStream", "Weights", "Table", "Picks",
     "ALL_TYPES", "TYPES_BY_NAME", "PRICE_FIELDS", "describe_types",
     "check", "GateReport", "GateResult", "Issue", "GATE_ORDER",
     "Library", "LibraryError",

@@ -54,7 +54,7 @@ def test_price_history_shape():
 
 def test_type_vocabulary_is_describable():
     names = [t["name"] for t in describe_types()]
-    assert names == ["PriceFrame", "ScoreFrame", "MaskFrame", "MarketSeries", "RegimeSeries", "EventStream", "Weights"]
+    assert names == ["PriceFrame", "ScoreFrame", "MaskFrame", "MarketSeries", "RegimeSeries", "EventStream", "Weights", "Table", "Picks"]
     json.dumps(describe_types())
 
 

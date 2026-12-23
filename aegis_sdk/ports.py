@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
-from typing import Any, Optional, Union
+from typing import Any, Mapping, Optional, Union
 
 from aegis_sdk.types import PortType
 
@@ -24,6 +24,8 @@ class Port:
     unit: Optional[str] = None
     min_history: MinHistory = 1
     categories: Optional[tuple[str, ...]] = None
+    #: Table ports only: column name -> "str", "float", "int", "bool" or "time"
+    columns: Optional[Mapping[str, str]] = None
 
     def describe(self, params: Any = None) -> dict:
         out = {"type": self.type.name, "description": self.description}
@@ -31,6 +33,8 @@ class Port:
             out["unit"] = self.unit
         if self.categories:
             out["categories"] = list(self.categories)
+        if self.columns:
+            out["columns"] = dict(self.columns)
         if self.min_history != 1:
             out["min_history"] = self.min_history
             if params is not None and isinstance(self.min_history, str):

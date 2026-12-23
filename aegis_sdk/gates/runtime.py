@@ -18,7 +18,7 @@ from aegis_sdk.items import Item
 from aegis_sdk.manifest import Example, SourceExample
 from aegis_sdk.ports import resolve_min_history
 from aegis_sdk.synth import CASES, SYNTH_AS_OF, SYNTH_TICKERS, synth_dates, synth_history, synth_labels
-from aegis_sdk.types import PriceFrame
+from aegis_sdk.types import PriceFrame, Table
 
 MAX_ISSUES = 8
 RESTATEMENT_LOOKAHEAD = timedelta(days=30)
@@ -93,6 +93,20 @@ def _default_as_of(inputs: dict):
 
 
 def _mismatch(actual: Any, expected: Any, atol: float) -> str | None:
+    if isinstance(expected, pd.DataFrame):
+        if not isinstance(actual, pd.DataFrame):
+            return f"got {type(actual).__name__}, expected a DataFrame"
+        if len(actual) != len(expected):
+            return f"got {len(actual)} rows, expected {len(expected)}"
+        for col in expected.columns:
+            if col not in actual.columns:
+                return f"column '{col}' is missing"
+            for i, (a, e) in enumerate(zip(actual[col], expected[col])):
+                number = isinstance(e, numbers.Real) and not isinstance(e, (bool, np.bool_))
+                if not (math.isclose(a, e, abs_tol=atol, rel_tol=0.0) if number and not pd.isna(e) and not pd.isna(a)
+                        else (pd.isna(a) and pd.isna(e)) or a == e):
+                    return f"row {i}, column '{col}': got {a!r}, expected {e!r}"
+        return None
     if isinstance(expected, pd.Series):
         if not isinstance(actual, pd.Series):
             return f"got {type(actual).__name__}, expected a Series"
@@ -150,6 +164,18 @@ def _bounded_params(cls: type[Item], defaults) -> list[tuple[str, Any]]:
         except ValidationError:
             pass  # bounds combination violates a cross-field validator; not the item's fault
     return sets
+
+
+def _has_tables(cls: type[Item]) -> bool:
+    return any(issubclass(p.type, Table) for p in cls.inputs.values())
+
+
+def _example_inputs(cls: type[Item], rows: int | None = None):
+    """Table items are tested on their own first example: random tables would be meaningless."""
+    ex = cls.manifest.examples[0]
+    inputs = {n: _copy(v if rows is None or not issubclass(cls.inputs[n].type, Table) else v.iloc[:rows])
+              for n, v in ex.inputs.items()}
+    return inputs, _copy(ex.labels), ex.universe or _infer_universe(ex.inputs), ex.as_of or _default_as_of(ex.inputs)
 
 
 def _synth_inputs(cls: type[Item], params, case: str, seed: int):
@@ -218,13 +244,17 @@ def examples_transform(cls, defaults, cache) -> GateResult:
 def contract_transform(cls, defaults, cache) -> GateResult:
     issues = []
     param_sets = _bounded_params(cls, defaults)
+    tables = {"example": None, "one_row": 1, "empty": 0} if _has_tables(cls) else None
     for label, params in param_sets:
-        for c, case in enumerate(CASES):
-            inputs, labels, tickers = _synth_inputs(cls, params, case, seed=1000 + c)
+        for c, case in enumerate(tables or CASES):
+            if tables:
+                inputs, labels, tickers, as_of = _example_inputs(cls, tables[case])
+            else:
+                (inputs, labels, tickers), as_of = _synth_inputs(cls, params, case, seed=1000 + c), SYNTH_AS_OF
             where = f"case '{case}', {label} params"
             before = {n: fingerprint(v) for n, v in inputs.items()}
             try:
-                out = _call(cls, inputs, params, SYNTH_AS_OF, labels)
+                out = _call(cls, inputs, params, as_of, labels)
             except Exception as e:
                 issues.append(Issue("raised", f"{where}: {type(e).__name__}: {e}",
                                     "Degenerate inputs should give NaN (ScoreFrame / MarketSeries) or an empty "
@@ -235,15 +265,18 @@ def contract_transform(cls, defaults, cache) -> GateResult:
                 if fingerprint(v) != before[n]:
                     issues.append(Issue("input_mutated", f"{where}: compute modified its input '{n}'",
                                         "Inputs are shared with other nodes; copy before modifying."))
-    note = f"{len(param_sets)} param set(s) x {len(CASES)} cases"
+    note = f"{len(param_sets)} param set(s) x {len(tables or CASES)} cases"
     return _result("contract", issues, note)
 
 
 def determinism_transform(cls, defaults, cache) -> GateResult:
-    inputs, labels, tickers = _synth_inputs(cls, defaults, "normal", seed=7)
+    if _has_tables(cls):
+        inputs, labels, _, as_of = _example_inputs(cls)
+    else:
+        (inputs, labels, _), as_of = _synth_inputs(cls, defaults, "normal", seed=7), SYNTH_AS_OF
     try:
-        a = fingerprint(_call(cls, inputs, defaults, SYNTH_AS_OF, labels))
-        b = fingerprint(_call(cls, inputs, defaults, SYNTH_AS_OF, labels))
+        a = fingerprint(_call(cls, inputs, defaults, as_of, labels))
+        b = fingerprint(_call(cls, inputs, defaults, as_of, labels))
     except Exception as e:
         return _result("determinism", [Issue("raised", f"{type(e).__name__}: {e}")])
     if a != b:
@@ -281,7 +314,8 @@ def examples_source(cls, defaults, cache) -> GateResult:
 
 
 def contract_source(cls, defaults, cache) -> GateResult:
-    ptype = next(iter(cls.outputs.values())).type
+    port = next(iter(cls.outputs.values()))
+    ptype = port.type
     issues = []
     for i, ex in enumerate(cls.manifest.examples):
         where = f"example {i}"
@@ -289,7 +323,7 @@ def contract_source(cls, defaults, cache) -> GateResult:
             df = _load(cls, ex, cache, ("ex", i))
         except Exception:
             continue  # already reported by the examples gate
-        errs = ptype.check_source_frame(df)
+        errs = ptype.check_source_frame(df, port)
         issues += [Issue("source_frame", f"{where}: {e}") for e in errs]
         if errs or df.empty:
             continue

@@ -46,7 +46,7 @@ The type system is deliberately small. Every type is keyed by decision date and,
 | `MarketSeries` | Series: dates → float | float | Market-level number (VIX, SPY distance from 200d SMA, yield spread) |
 | `RegimeSeries` | Series: dates → category | category (string from a declared set) | Market state label |
 | `EventStream` | List of events with `available_at`, `ticker`, `payload` | n/a (Sources only) | Filings, news, insider trades, earnings revisions |
-| `Weights` | DataFrame: dates × tickers, float | Series: ticker → weight ≥ 0, finite | Target portfolio. A system's single output; Blocks may also take it as input (e.g. volatility scaling). The gross limit `max_gross` is checked by the platform at run time, not at registration, so over-allocation shows up in the audit instead of being hidden |
+| `Weights` | DataFrame: dates × tickers, float | Series: ticker → weight ≥ 0, finite | Target portfolio. One of the two recommendation types a system can output (§9.3); Blocks may also take it as input (e.g. volatility scaling). The gross limit `max_gross` is checked by the platform at run time, not at registration, so over-allocation shows up in the audit instead of being hidden |
 
 ### 2.1 The key rule: produce one row, consume the whole history
 
@@ -272,7 +272,7 @@ A system is a JSON document. Agents create and edit it, and humans can edit it i
 
 - The graph is acyclic.
 - Every edge connects ports of the same type. Every required input is connected.
-- There is exactly one output and it is `Weights`.
+- There is exactly one output and it is a recommendation type: `Weights`, or `Picks` (§9.3).
 - All params validate against each item's `Params`, so out-of-range values are rejected.
 - All pinned versions exist.
 - The estimated LLM token cost fits the session budget.
@@ -283,6 +283,22 @@ An agent gets back the exact violations, so it can fix a graph in one more call 
 
 On each decision date in `schedule`, the graph is evaluated with data available at that day's close. The resulting `Weights` are handed to the platform, which fills orders at the next session's open (current `SimulationLoop` behavior, see the order execution rules fixed in commit `0a59a1b3`). The schedule is part of the system, so agents can change it.
 
+### 9.3 Recommendation outputs and how they are scored
+
+Systems recommend; nothing is ever ordered. The output type selects the platform scoring engine.
+
+| Output | Status | One recommendation | Scored by |
+| :--- | :--- | :--- | :--- |
+| `Weights` | In SDK 0.1.0 | Target weight per ticker | Portfolio engine: simulated fills, NAV, Sharpe, drawdown |
+| `Picks` | In SDK 0.2.0 | Contract, event, side, estimated probability, whether it is recommended. The platform looks up the quote itself | Settlement engine: entry at bid/ask plus fees, settled at 0 or 1; log loss and calibration against the market price; return with a bootstrap that resamples whole events |
+
+How `Picks` systems differ from `Weights` systems:
+- They pass data in `Table` ports: rows about any entity (player, game, contract), with columns declared on the port. An output connects to an input that needs the same or fewer columns. Block outputs accumulate with an `as_of` column.
+- `schedule` is `before_event`. `events` names a Source table with `event_id` and `start_at`, and `lead_minutes` sets how early to decide. Only picks for events due at that time count.
+- Picks list every priced contract, not only recommended ones, so accuracy has no selection bias.
+- Times are naive UTC, and every quote and settlement carries its own timestamp. Settlements go only to the scorer, never into the graph.
+- Items with `Table` inputs are contract-tested on their own first example (as given, one row, empty) instead of random data.
+
 ---
 
 ## 10. The boundary: what the system owns vs. what the platform owns
@@ -291,8 +307,8 @@ On each decision date in `schedule`, the graph is evaluated with data available 
 | :--- | :--- |
 | Data sources used | PIT slicing by `available_at` |
 | Every transform, model, filter, ranking, sizing rule | Order generation from target weights |
-| Decision schedule | Fills, slippage, cash, position accounting, NAV |
-| Target `Weights` | Holdout split, walk-forward folds, scenario battery |
+| Decision schedule | Simulated fills or settlement, slippage, fees, cash, position accounting, NAV |
+| Recommendations (`Weights` or `Picks`) | Holdout split, walk-forward folds, scenario battery |
 |  | Metrics, gates, MLflow logging, Glass Box traces |
 
 Execution policy settings live with the platform run configuration, not the graph: `slippage_bps`, `min_hold_days`, `max_gross` (default 1.0), and `rebalance_policy`:
@@ -374,7 +390,7 @@ That `max_gross` value is only for this test. The reference config allocates 3 �
 | `engines/vcl/registry.py` (5 gates) | SDK registration gates (§8) |
 | `engines/vcl/wrappers/*` | Re-wrapped as library items; the FinBERT gate splits into a `news_headlines` Source and a `finbert_sentiment` Block |
 | Ranking logic hardcoded in `SimulationLoop` / `engines/fundamental/signal_gate.py` | `trailing_return`, `top_k`, `equal_weight` Blocks |
-| Order execution and NAV in `SimulationLoop` | Platform `ExecutionEngine`, which takes `Weights` |
+| Order execution and NAV in `SimulationLoop` | Platform portfolio scoring engine, which takes `Weights` |
 | `AegisConfig.signal_gate` / `position_sizing` / `agent` | The system graph |
 | `AegisConfig.sandbox` | Platform run settings |
 
@@ -394,4 +410,4 @@ That `max_gross` value is only for this test. The reference config allocates 3 �
 | Library search / describe / catalog (§12, partial) | `aegis_sdk/library.py` (in-memory) |
 | Fingerprints (§11) | `aegis_sdk/hashing.py` |
 
-Not yet built: graph format and validation (§9), executor and tracing (§11), `ctx.llm` (§6), subprocess sandbox (§7), canary gate, persistent `library/` and `catalog.json`. Tests: `tests/unit/sdk/`.
+Also built (2026-12-22): on-disk `library/` with generated `catalog.json` (`aegis_sdk/store.py`; extra private roots via `AEGIS_LIBRARY_PATHS`), graph format and validation, daily and event executor with edge and node traces, portfolio and settlement scorers (`aegis_platform/`). Daily systems evaluate every trading day (§13.5). Not yet built: Models inside graphs, `ctx.llm` (§6), subprocess sandbox (§7), canary gate, holdout masking of traces, the `full` rebalance policy. Tests: `tests/unit/sdk/`.

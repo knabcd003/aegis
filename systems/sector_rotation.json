@@ -1,0 +1,14 @@
+{
+  "description": "Reference system: 3-month momentum rotation across ten SPDR sectors, top 3, 34% each (deliberately 102% allocated).",
+  "universe": ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB", "XLRE"],
+  "benchmark": "SPY",
+  "schedule": "twice_weekly_mon_thu_close",
+  "nodes": {
+    "px": {"item": "yfinance_prices@1.0.0"},
+    "ret": {"item": "trailing_return@1.0.0", "params": {"lookback": 62, "min_periods": 1}},
+    "top": {"item": "top_k@1.0.0", "params": {"k": 3}},
+    "wts": {"item": "equal_weight@1.0.0", "params": {"per_position": 0.34}}
+  },
+  "edges": [["px.prices", "ret.prices"], ["ret.returns", "top.scores"], ["top.mask", "wts.mask"]],
+  "output": "wts.weights"
+}

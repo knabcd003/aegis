@@ -21,7 +21,7 @@ from aegis_sdk.items import TRUST_LEVELS, Block, Item, Model, Source
 from aegis_sdk.manifest import COSTS, Example, Manifest, SourceExample
 from aegis_sdk.params import BlockParams
 from aegis_sdk.ports import Port, resolve_min_history
-from aegis_sdk.types import PortType, RegimeSeries
+from aegis_sdk.types import COLUMN_KINDS, PortType, RegimeSeries, Table
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -244,6 +244,13 @@ def _check_ports(cls: type[Item], defaults: Any) -> list[Issue]:
             if port.type is RegimeSeries and not port.categories:
                 issues.append(Issue("regime_categories", f"{where} is a RegimeSeries without categories",
                                     "Port(RegimeSeries, categories=('bull', 'bear'))"))
+            if port.type is Table:
+                bad = sorted(set((port.columns or {}).values()) - set(COLUMN_KINDS))
+                if not port.columns or bad:
+                    issues.append(Issue("table_columns", f"{where} is a Table and must declare its columns"
+                                        + (f"; unknown kinds {bad}" if bad else ""),
+                                        f"Port(Table, columns={{'player_id': 'str', 'yards': 'float'}}); kinds: {sorted(COLUMN_KINDS)}",
+                                        fatal=True))
             if side == "output":
                 if kind == "source":
                     if not port.type.source_providable:

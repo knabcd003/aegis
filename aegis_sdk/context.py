@@ -9,7 +9,7 @@ import pandas as pd
 
 
 def derive_seed(run_id: str, node_id: str, as_of: pd.Timestamp) -> int:
-    key = f"{run_id}|{node_id}|{pd.Timestamp(as_of).date().isoformat()}".encode()
+    key = f"{run_id}|{node_id}|{pd.Timestamp(as_of).isoformat()}".encode()
     return int.from_bytes(hashlib.sha256(key).digest()[:8], "big")
 
 

@@ -77,7 +77,7 @@ class PortType:
         raise NotImplementedError
 
     @classmethod
-    def check_source_frame(cls, df: Any) -> list[str]:
+    def check_source_frame(cls, df: Any, port: "Port | None" = None) -> list[str]:
         if not cls.source_providable:
             return [f"{cls.name} cannot be provided by a Source"]
         if not isinstance(df, pd.DataFrame):
@@ -154,7 +154,7 @@ class MaskFrame(_TickerFrame):
 class Weights(_TickerFrame):
     name = "Weights"
     summary = (
-        "Target portfolio: fraction of NAV per ticker. A system's single output. "
+        "Target portfolio: fraction of NAV per ticker. One of the two outputs a system can have (see Picks). "
         "Cash is 1 - sum. The gross limit (max_gross) is enforced by the platform at run time."
     )
     row_shape = "Series ticker -> float >= 0, finite"
@@ -246,8 +246,8 @@ class PriceFrame(PortType):
         return errors
 
     @classmethod
-    def check_source_frame(cls, df):
-        errors = super().check_source_frame(df)
+    def check_source_frame(cls, df, port=None):
+        errors = super().check_source_frame(df, port)
         if isinstance(df, pd.DataFrame) and not any(f in df.columns for f in PRICE_FIELDS):
             errors.append(f"PriceFrame Source frame has no price columns; expected some of {list(PRICE_FIELDS)}")
         return errors
@@ -274,8 +274,94 @@ class EventStream(PortType):
         return errors
 
 
+COLUMN_KINDS = {
+    "str": lambda s: pd.api.types.is_string_dtype(s) or pd.api.types.is_object_dtype(s),
+    "float": lambda s: pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s),
+    "int": pd.api.types.is_integer_dtype,
+    "bool": pd.api.types.is_bool_dtype,
+    "time": lambda s: pd.api.types.is_datetime64_dtype(s),
+}
+
+
+def _check_columns(df: pd.DataFrame, columns: Any, what: str) -> list[str]:
+    errors = []
+    for name, kind in (columns or {}).items():
+        if name not in df.columns:
+            errors.append(f"{what} is missing column '{name}'")
+        elif len(df) and not COLUMN_KINDS[kind](df[name]):
+            errors.append(f"{what} column '{name}' must be {kind}, got dtype {df[name].dtype}")
+    return errors
+
+
+class Table(PortType):
+    """Rows keyed by something other than ticker. The port declares the columns."""
+
+    name = "Table"
+    summary = (
+        "Rows about any entity: players, games, contracts, quotes. The port declares its columns; an output can "
+        "feed an input that needs the same or fewer columns. Times are naive UTC."
+    )
+    row_shape = "DataFrame with the port's columns, any number of rows"
+    history_shape = (
+        "DataFrame with the port's columns. From a Source: every row with available_at <= decision time. "
+        "From a Block: every row emitted so far, plus an as_of column"
+    )
+    source_providable = True
+    source_columns = ("available_at",)
+
+    @classmethod
+    def _columns(cls, port):
+        return getattr(port, "columns", None)
+
+    @classmethod
+    def check_row(cls, value, universe, port=None):
+        if not isinstance(value, pd.DataFrame):
+            return [f"{cls.name} row must be a DataFrame, got {type(value).__name__}"]
+        return _check_columns(value, cls._columns(port), f"{cls.name} row")
+
+    @classmethod
+    def check_history(cls, value, universe, port=None):
+        if not isinstance(value, pd.DataFrame):
+            return [f"{cls.name} history must be a DataFrame, got {type(value).__name__}"]
+        return _check_columns(value, cls._columns(port), f"{cls.name} history")
+
+    @classmethod
+    def check_source_frame(cls, df, port=None):
+        errors = super().check_source_frame(df, port)
+        return errors or _check_columns(df, cls._columns(port), "Source frame")
+
+
+class Picks(Table):
+    name = "Picks"
+    summary = (
+        "Recommendations on contracts that settle at $0 or $1. Include every contract the system priced, not only the "
+        "recommended ones, so accuracy is measured without selection bias. The platform looks up the entry price itself."
+    )
+    row_shape = "DataFrame: contract_id, event_id, side (YES/NO), prob (chance that side wins), recommend (bool)"
+    source_providable = False
+    COLUMNS: ClassVar[dict[str, str]] = {
+        "contract_id": "str", "event_id": "str", "side": "str", "prob": "float", "recommend": "bool"}
+
+    @classmethod
+    def _columns(cls, port):
+        return cls.COLUMNS
+
+    @classmethod
+    def check_row(cls, value, universe, port=None):
+        errors = super().check_row(value, universe, port)
+        if errors or value.empty:
+            return errors
+        if not value["side"].isin(["YES", "NO"]).all():
+            errors.append("Picks side must be YES or NO")
+        if not value["prob"].between(0, 1).all():
+            errors.append("Picks prob must be between 0 and 1, with no NaN")
+        if value.duplicated(["contract_id", "side"]).any():
+            errors.append("Picks has the same contract and side twice")
+        return errors
+
+
 ALL_TYPES: tuple[type[PortType], ...] = (
-    PriceFrame, ScoreFrame, MaskFrame, MarketSeries, RegimeSeries, EventStream, Weights,
+    PriceFrame, ScoreFrame, MaskFrame, MarketSeries, RegimeSeries, EventStream, Weights, Table, Picks,
 )
 TYPES_BY_NAME = {t.name: t for t in ALL_TYPES}
 

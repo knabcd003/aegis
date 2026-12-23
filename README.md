@@ -22,12 +22,12 @@
 ## How It Works
 
 1. **Library + SDK.** Data sources, transforms, ML models and regressions are wrapped as typed black boxes with agent-facing manifests (`aegis_sdk/`, in progress). A coding agent can wrap new open-source software into the library.
-2. **Systems are graphs.** Agents (or you, by hand) connect library items into a system graph that outputs target portfolio weights. There is no fixed pipeline.
+2. **Systems are graphs.** Agents (or you, by hand) connect library items into a system graph that outputs recommendations, such as target portfolio weights. Aegis scores them in simulation and never places trades. There is no fixed pipeline.
 3. **Fixed audit platform.** Every system gets the same point-in-time backtest, sealed 20% holdout, walk-forward, 50-run scenario battery, metrics, deterministic gate and MLflow ledger, plus a Glass Box trace of every value crossing every connection.
 4. **Self-improvement.** Agents read in-sample traces, find the node or connection causing a problem, make one change, re-run, and keep it only if it helps.
 5. **Interface.** A conversational agent is the main way in; every run has its own audit page; manual configuration is always available; MCP exposes the same tools to external agents.
 
-**Current state:** the simulation, metrics, walk-forward, scenario battery and MLflow logging work on the legacy `AegisConfig` path. The SDK core (`aegis_sdk/` 0.1.0) is built; next is the graph executor and execution engine (Phase 2).
+**Current state:** the simulation, metrics, walk-forward, scenario battery and MLflow logging work on the legacy `AegisConfig` path. The SDK core (`aegis_sdk/` 0.1.0) is built; the graph runner and both scorers (`aegis_platform/`) reproduce the reference run; next is the audit platform on graphs (Phase 3).
 
 ---
 

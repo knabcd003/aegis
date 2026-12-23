@@ -20,6 +20,10 @@ Aegis does that:
 3. **A fixed audit platform runs around every system.** PIT backtest, holdout, walk-forward, scenario battery, metrics, MLflow, and a Glass Box trace of every value crossing every connection. It is never part of what gets assembled.
 4. **Agents use the audit to improve systems.** They read traces, find the node or connection that causes a problem, make one change, re-run, and keep it only if it helps.
 
+**The goal is recursive self-improvement.** The platform exists to give agents enough data and auditing of a system to keep improving it toward its best version. Every platform feature is judged by whether it helps an agent diagnose or improve a system. "This system has no edge" is a valid result.
+
+**Systems produce recommendations.** Aegis does not place trades or bets. Fills and settlements are simulated only to score what a system recommended.
+
 The experience is meant to feel like **Databricks for strategy research**: every run has its own page with the full audit, you talk to an agent the whole time instead of filling in forms, and manual configuration is always available.
 
 ---
@@ -37,7 +41,7 @@ flowchart TB
     end
 
     subgraph L2["2. Systems (agent-assembled graphs)"]
-        G["System graph JSON<br/>nodes + typed edges → Weights"]
+        G["System graph JSON<br/>nodes + typed edges → Recommendations"]
     end
 
     subgraph L3["3. Audit platform (fixed, always on)"]
@@ -81,7 +85,7 @@ New items enter through registration gates: static checks, examples, generated c
 
 ### 2.2 Layer 2: Systems
 
-A system is a JSON graph of pinned item versions, params, typed edges, a universe and a decision schedule. Its one required output is target `Weights`.
+A system is a JSON graph of pinned item versions, params, typed edges, a universe and a decision schedule. Its one required output is a set of **recommendations**: target `Weights` for portfolios, or `Picks` for contracts that settle on an outcome (SDK contract §9.3).
 
 - **There is no fixed shape.** A system can be three nodes (momentum → top-k → equal weight) or thirty (news sentiment, regime model, factor regression, volatility sizing). FinBERT, an HMM regime model or any other item is used only if an agent decides it belongs.
 - **There is no "upgrading a system".** A system's id is the hash of its graph. When an agent changes a graph, the result is a different system with a `derived_from` link to its parent, the edit made, and the hypothesis behind it. Lineage is recorded; version numbers are not.
@@ -94,7 +98,7 @@ Every system gets exactly the same treatment, no matter who built it or what it 
 | Component | What it does | Today's code |
 | :--- | :--- | :--- |
 | Graph executor | Evaluates the graph on each decision date with data sliced to `available_at ≤ t`; records every edge and node | New |
-| Execution engine | Turns `Weights` into orders, fills at next open, applies slippage, tracks cash, positions, NAV, cancelled orders | Execution half of `engines/simulation/loop.py` |
+| Scoring engine | Chosen by output type. **Portfolio** (`Weights`): simulated orders filled at next open, slippage, cash, positions, NAV, cancelled orders. **Settlement** (`Picks`): simulated entry at the quoted bid/ask plus fees, settled on the real outcome, compared with the market's own price | Execution half of `engines/simulation/loop.py` |
 | Holdout | Sealed contiguous final 20%, hashed and logged before any optimization | `scripts/run_e2e_evidence.py`, `MLflowLogger` |
 | Walk-forward | Anchored folds, WFE, Model refits per fold | `engines/simulation/walk_forward.py` |
 | Scenario battery | 50-run block bootstrap against the drawdown mandate | `engines/system/scenario/generator.py` |
@@ -211,7 +215,7 @@ Known issues surfaced by these runs, which are good first targets for the diagno
 | :--- | :--- | :--- |
 | **0. Clean reference** ✅ | Order execution fix, `rebalance_schedule` honored, reference runs logged | Commit `0a59a1b3` |
 | **1. SDK core** ✅ | `aegis_sdk` 0.1.0: port types, `Block` / `Model` / `Source`, manifest, `BlockParams`, registration gates, in-memory library | Done 2026-12-20: good items pass every gate; 20 bad fixtures each fail their specific rule (`tests/unit/sdk/`). Canary gate waits for the Phase 2 executor |
-| **2. Executor + execution engine** | Graph validation and per-date executor with edge / node tracing; execution half of `SimulationLoop` extracted into an engine that consumes `Weights` | Sector rotation as a graph reproduces run `7247d8b…` exactly (SDK contract §14) |
+| **2. Executor + scoring engines** ✅ | Graph validation and executor with edge / node tracing, not tied to stocks or a daily calendar; execution half of `SimulationLoop` extracted into the portfolio engine. The settlement engine follows once the reference run reproduces | Sector rotation as a graph reproduces run `7247d8b…` exactly (SDK contract §14) |
 | **3. Audit platform on graphs** | Holdout, walk-forward with Model refits, scenarios, metrics, gate and MLflow, all on graph runs; trace artifacts; holdout masking; replay and trace diff | Reference run page data available via API; metric issues in §6 resolved |
 | **4. Library seed** | Port existing logic into items: prices / macro / filings / news Sources; momentum, ranking, sizing, regime filter, FinBERT Blocks; at least one Model | 15–20 registered items; at least one item wrapped end to end by a coding agent |
 | **5. Agents** | Diagnostician (deterministic first, LLM on top), improver with ratchet, assembler, conversational agent; MCP server | Agents find and fix the over-allocation on the reference system without being told |

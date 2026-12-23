@@ -1,0 +1,207 @@
+{
+  "sdk_hash": "39fae92ed468e22c",
+  "items": [
+    {
+      "key": "equal_weight@1.0.0",
+      "id": "equal_weight",
+      "version": "1.0.0",
+      "kind": "block",
+      "trust": "core",
+      "summary": "Give every selected ticker the same fixed weight.",
+      "explanation": "Each ticker marked True gets per_position of the portfolio and the rest get 0. The weight does not depend on how many tickers are selected; anything left over stays in cash.",
+      "failure_modes": [
+        "Selecting more than 1 / per_position tickers allocates over 100%; the platform records and scales that."
+      ],
+      "cost": "deterministic",
+      "tags": [
+        "sizing",
+        "portfolio"
+      ],
+      "examples": [
+        "two of three selected"
+      ],
+      "inputs": {
+        "mask": {
+          "type": "MaskFrame",
+          "description": "Selected tickers"
+        }
+      },
+      "outputs": {
+        "weights": {
+          "type": "Weights",
+          "description": "Target weights",
+          "unit": "fraction of NAV"
+        }
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "per_position": {
+            "default": 0.33,
+            "description": "Weight for each selected ticker.",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "title": "Per Position",
+            "type": "number"
+          }
+        },
+        "title": "Params",
+        "type": "object"
+      },
+      "file": "equal_weight/v1_0_0.py",
+      "file_hash": "d4ad0d77de6c5a8c"
+    },
+    {
+      "key": "top_k@1.0.0",
+      "id": "top_k",
+      "version": "1.0.0",
+      "kind": "block",
+      "trust": "core",
+      "summary": "Select the K tickers with the highest score.",
+      "explanation": "Ranks the latest row of the score input, highest first, and marks the top K tickers True. Ties go to the ticker listed first in the universe. To select the lowest scores, negate the score upstream.",
+      "failure_modes": [
+        "NaN scores are never selected, so fewer than K tickers can be chosen."
+      ],
+      "cost": "deterministic",
+      "tags": [
+        "ranking",
+        "selection"
+      ],
+      "examples": [
+        "top 1 of three, one undefined"
+      ],
+      "inputs": {
+        "scores": {
+          "type": "ScoreFrame",
+          "description": "Score to rank"
+        }
+      },
+      "outputs": {
+        "mask": {
+          "type": "MaskFrame",
+          "description": "Selected tickers"
+        }
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "k": {
+            "default": 3,
+            "description": "Number of tickers to select.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "K",
+            "type": "integer"
+          }
+        },
+        "title": "Params",
+        "type": "object"
+      },
+      "file": "top_k/v1_0_0.py",
+      "file_hash": "38b8a673b23ecf2a"
+    },
+    {
+      "key": "trailing_return@1.0.0",
+      "id": "trailing_return",
+      "version": "1.0.0",
+      "kind": "block",
+      "trust": "core",
+      "summary": "Price return over the last N trading days, per ticker.",
+      "explanation": "Computes close[t] / close[t-N] - 1 from each ticker's own bars. Common momentum input for ranking: 20 days or fewer tends to capture reversal, 63 to 252 captures momentum. When a ticker has fewer than N+1 bars but at least min_periods+1, the return since its first bar is used instead.",
+      "failure_modes": [
+        "Tickers with fewer than min_periods+1 bars get NaN.",
+        "With min_periods below lookback, early returns cover different spans and are not comparable to later ones.",
+        "Dividends are excluded because it reads close, not adjusted close."
+      ],
+      "cost": "deterministic",
+      "tags": [
+        "momentum",
+        "price",
+        "return"
+      ],
+      "examples": [
+        "5-day return for two tickers"
+      ],
+      "inputs": {
+        "prices": {
+          "type": "PriceFrame",
+          "description": "Daily bars with close",
+          "min_history": "min(lookback, min_periods) + 1",
+          "min_history_at_defaults": 63
+        }
+      },
+      "outputs": {
+        "returns": {
+          "type": "ScoreFrame",
+          "description": "N-day price return",
+          "unit": "fraction"
+        }
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "lookback": {
+            "default": 62,
+            "description": "Lookback in trading days.",
+            "maximum": 504,
+            "minimum": 1,
+            "title": "Lookback",
+            "type": "integer"
+          },
+          "min_periods": {
+            "default": 62,
+            "description": "Fewest past days accepted for a ticker with short history.",
+            "maximum": 504,
+            "minimum": 1,
+            "title": "Min Periods",
+            "type": "integer"
+          }
+        },
+        "title": "Params",
+        "type": "object"
+      },
+      "file": "trailing_return/v1_0_0.py",
+      "file_hash": "fd25fad2a1a009b5"
+    },
+    {
+      "key": "yfinance_prices@1.0.0",
+      "id": "yfinance_prices",
+      "version": "1.0.0",
+      "kind": "source",
+      "trust": "core",
+      "summary": "Daily open/high/low/close/volume bars from Yahoo Finance, cached on disk.",
+      "explanation": "Returns one bar per ticker per trading day, available at 16:00 on its own date. Prices are adjusted for splits but not dividends, so returns exclude dividends. The first download of a ticker is cached permanently in data/ledger, which keeps past runs reproducible.",
+      "failure_modes": [
+        "Only dates in the cached download are returned; a later request does not extend the cache.",
+        "Tickers Yahoo does not know are missing from the output.",
+        "Delisted tickers are usually missing, so fixed universes carry survivorship bias."
+      ],
+      "cost": "deterministic",
+      "tags": [
+        "prices",
+        "equities",
+        "etf"
+      ],
+      "examples": [
+        "one sector ETF, early 2019"
+      ],
+      "inputs": {},
+      "outputs": {
+        "prices": {
+          "type": "PriceFrame",
+          "description": "Daily bars",
+          "unit": "USD"
+        }
+      },
+      "params": {
+        "additionalProperties": false,
+        "description": "Parameters for a library item.\n\nEvery field needs a default and a ``description``; numeric fields need both bounds\n(``ge``/``gt`` and ``le``/``lt``). The bounds are the search space an agent may\nexplore. Unknown keys are rejected, so a typo in a graph is an error, not a no-op.",
+        "properties": {},
+        "title": "BlockParams",
+        "type": "object"
+      },
+      "file": "yfinance_prices/v1_0_0.py",
+      "file_hash": "8afdb0964cb68fee"
+    }
+  ]
+}

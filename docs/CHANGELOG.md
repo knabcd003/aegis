@@ -4,6 +4,26 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## [Graph runner, stored library, settlement scoring — aegis_sdk 0.2.0] - 2026-12-22
+
+* `library/`: items stored on disk, one file per version, with a generated `catalog.json`. Rebuild with `python -m aegis_sdk.store`. First four items: `yfinance_prices`, `trailing_return`, `top_k`, `equal_weight`.
+* `aegis_platform/`: graph validation, executor with a full trace of every connection, portfolio scorer, settlement scorer.
+* `systems/sector_rotation.json` reproduces MLflow run `7247d8b…`: same NAV every day, 196 trades.
+* New port types `Table` and `Picks`, and the `before_event` schedule.
+* Decided: daily systems evaluate every trading day.
+* `Context` seeds now include the time of day, so several decisions on one date get different random streams.
+
+---
+
+## [Docs — Recommendation outputs] - 2026-12-22
+
+* Systems output **recommendations**; Aegis places no trades or bets. Fills and settlements are simulated for scoring only.
+* Stated the platform goal: give agents enough data and auditing to recursively improve a system.
+* Added a planned second output type, `Picks` (contracts settled on an outcome), with its own settlement scoring engine (`SDK_CONTRACT.md` §9.3). Implemented the same day, see above.
+* Phase 2 executor must not assume stocks or a daily trading calendar.
+
+---
+
 ## [SDK Core — aegis_sdk 0.1.0] - 2026-12-20
 
 * New `aegis_sdk/` package (Phase 1 of the build order):

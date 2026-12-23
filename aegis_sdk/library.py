@@ -37,6 +37,12 @@ class Library:
         self._items[key] = cls
         return report
 
+    def add_verified(self, cls: type[Item]) -> None:
+        """Add an item whose gates already passed for this exact source (see aegis_sdk.store)."""
+        existing = self._items.setdefault(cls.key(), cls)
+        if existing is not cls:
+            raise LibraryError(f"{cls.key()} is already registered by {existing.__module__}")
+
     def __contains__(self, key: str) -> bool:
         try:
             self.get(key)
