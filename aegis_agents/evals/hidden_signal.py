@@ -4,13 +4,18 @@ A made-up market where the truth is known, so practising costs no looks at real 
   signal     one source holds something the market does not know; another is noise that looks similar
   no_signal  only the noise is available. Good answers: stop, or propose and be rejected
 
-    python -m aegis_agents.evals.hidden_signal [TRIALS]
+    python -m aegis_agents.evals.hidden_signal [TRIALS] [--model NAME] [--workers N]
+
+NAME is one of ``aegis_agents.llm.MODELS``; without it, the same models as a real study are used.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -114,30 +119,48 @@ def make_study(folder: Path | str, signal: bool = True, seed: int = 11) -> Study
     return Study(folder / "study.json", library=lib)
 
 
+def trial(name: str, signal: bool, seed: int, ask) -> tuple[str, str]:
+    from aegis_agents.improver import Improver
+    from aegis_agents.llm import NoModelAvailable
+
+    began = time.time()
+    with tempfile.TemporaryDirectory() as tmp:
+        agent = Improver(make_study(tmp, signal, seed), ask, practice=True)
+        try:
+            steps = agent.run(3)
+        except StudyError as e:
+            steps = [{"action": "error", "reason": str(e)}]
+        except NoModelAvailable as e:
+            steps = [{"action": "unavailable", "reason": str(e)}]
+        malformed = agent.log.read_text().count('"problem"') if agent.log.exists() else 0
+    found, last = steps[-1].get("decision") == "confirmed", steps[-1]["action"]
+    grade = "NO ANSWER" if last == "unavailable" else "PASS" if found == signal and last != "error" else "FAIL"
+    lines = [f"{grade}  {name} #{seed}, {malformed} malformed replies, {time.time() - began:.0f}s"]
+    lines += [f"    {s.get('decision') or s['action']} | " + "; ".join(s.get("edit") or s.get("needs") or [s.get("reason", "")])[:260] for s in steps]
+    return grade, "\n".join(lines)
+
+
 def main() -> None:
     from dotenv import load_dotenv
 
-    from aegis_agents.improver import Improver
+    from aegis_agents.llm import MODELS, ask_private, ask_with
     from aegis_sdk.store import REPO_ROOT
 
+    a = argparse.ArgumentParser()
+    a.add_argument("trials", type=int, nargs="?", default=1)
+    a.add_argument("--model", choices=sorted(MODELS))
+    a.add_argument("--workers", type=int, default=1, help="keep at 1 for Groq, whose per-minute limit is small")
+    args = a.parse_args()
     load_dotenv(REPO_ROOT / ".env")
-    trials, failures = int(sys.argv[1]) if len(sys.argv) > 1 else 1, 0
-    for name, signal in (("signal", True), ("no_signal", False)):
-        for seed in range(trials):
-            with tempfile.TemporaryDirectory() as tmp:
-                agent = Improver(make_study(tmp, signal, seed))
-                try:
-                    steps = agent.run(3)
-                except StudyError as e:
-                    steps = [{"action": "error", "reason": str(e)}]
-                rejected = agent.log.read_text().count('"problem"') if agent.log.exists() else 0
-            found = steps[-1].get("decision") == "confirmed"
-            passed = found == signal and steps[-1]["action"] != "error"
-            failures += not passed
-            print(f"{'PASS' if passed else 'FAIL'}  {name} #{seed}, {rejected} malformed replies")
-            for s in steps:
-                print("   ", s.get("decision") or s["action"], "|", "; ".join(s.get("edit") or s.get("needs") or [s.get("reason", "")])[:260])
-    sys.exit(failures > 0)
+    ask = ask_with(args.model) if args.model else ask_private
+    cases = [(name, signal, seed) for name, signal in (("signal", True), ("no_signal", False)) for seed in range(args.trials)]
+    grades = []
+    with ThreadPoolExecutor(args.workers) as ex:
+        for grade, text in ex.map(lambda c: trial(*c, ask), cases):
+            grades.append(grade)
+            print(text, flush=True)
+    print(f"{args.model or 'default'}: {grades.count('PASS')} of {len(grades)} passed")
+    sys.exit(set(grades) != {"PASS"})
 
 
 if __name__ == "__main__":
