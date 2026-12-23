@@ -10,6 +10,7 @@ from pydantic import Field
 from aegis_platform import vault
 from aegis_platform.executor import run_graph
 from aegis_platform.graph import SystemGraph
+from aegis_platform.settlement import SettlementResult
 from aegis_platform.study import Study, StudyError
 from aegis_sdk import Block, BlockParams, Label, Library, Manifest, Model, Picks, Port, Source, Table, current_rows
 
@@ -182,6 +183,31 @@ def test_history_and_rules_cannot_be_changed(study):
     study.path.write_text(study.path.read_text().replace("2000", "3000"))
     with pytest.raises(StudyError, match="fixed"):
         Study(study.path, library=LIB)
+
+
+def test_study_opened_before_a_setting_existed_still_loads(study):
+    e = study.ledger.entries()[0]
+    body = {k: v for k, v in e.items() if k != "hash"}
+    del body["config"]["fee_rate"]
+    study.ledger.path.write_text(json.dumps({**body, "hash": study.ledger._hash(body)}) + "\n")
+    Study(study.path, library=LIB)
+    study.path.write_text(json.dumps({**json.loads(study.path.read_text()), "fee_rate": 0.0}))
+    with pytest.raises(StudyError, match="fee_rate"):
+        Study(study.path, library=LIB)
+
+
+def test_fee_reaches_the_score(study):
+    def paid(rate):
+        s = study.config.model_copy(update={"fee_rate": rate})
+        study.config = s
+        return study._run(system("truth"), s.open, study._outcomes())[1].ledger["fee"].sum()
+    assert paid(0.0) == 0 < paid(0.07)
+
+
+def test_baseline_that_prices_nothing_does_not_crash(study):
+    a = study._accuracy(study._run(system("truth"), study.config.open, study._outcomes())[1])
+    m = study._compare(a, study._accuracy(SettlementResult(pd.DataFrame(), {}, pd.DataFrame(), pd.DataFrame())), "s")
+    assert m["compared_on"] == len(a) and m["beats_parent"] > .8
 
 
 def test_overlapping_windows_are_refused(study):

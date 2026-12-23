@@ -78,6 +78,8 @@ class StudyConfig(BaseModel):
     reserve: list[Window]
     exam: list[Window] = Field(default_factory=list)
     rules: Rules = Rules()
+    #: Fee per contract is fee_rate * p * (1 - p). Use 0 for a sportsbook, whose margin is already in its odds
+    fee_rate: float = Field(0.07, ge=0, le=0.2)
 
     @model_validator(mode="after")
     def _no_overlap(self):
@@ -168,8 +170,9 @@ class Study:
                 compile_graph(base, self.library)
                 self._store(base)
                 self.ledger.append("study_opened", config=fixed, baseline=base.system_id)
-            elif past[0]["config"] != fixed:
-                changed = [k for k in fixed if past[0]["config"].get(k) != fixed[k]]
+            elif (opened := StudyConfig.model_validate(past[0]["config"]).model_dump(mode="json")) != fixed:
+                # Settings added since the study opened count as their defaults
+                changed = [k for k in fixed if opened[k] != fixed[k]]
                 raise StudyError(f"the study's {changed} changed after it started. Rules and data are fixed; start a new study instead")
         self._quotes: dict = {}
 
@@ -225,13 +228,14 @@ class Study:
         if key not in self._quotes:
             self._quotes[key] = self.library.get(self.config.quotes_item)().load(
                 SourceRequest([], w.history_start, w.end), self.library.get(self.config.quotes_item).Params())
-        return r, score_picks(r.recommendations, self._quotes[key], outcomes)
+        return r, score_picks(r.recommendations, self._quotes[key], outcomes, SettlementSettings(fee_rate=self.config.fee_rate))
 
     @staticmethod
     def _accuracy(s: SettlementResult) -> pd.DataFrame:
         """One row per contract, as the chance that YES wins."""
         if s.ledger.empty:
-            return pd.DataFrame(columns=["event_id", "p", "mkt", "won"], index=pd.Index([], name="contract_id"), dtype=float)
+            empty = pd.DataFrame(columns=["event_id", "p", "mkt", "won"], index=pd.Index([], name="contract_id", dtype=object), dtype=float)
+            return empty.astype({"event_id": object})
         d = s.ledger.sort_values("side", ascending=False).drop_duplicates("contract_id").set_index("contract_id")
         no = d["side"] == "NO"
         return pd.DataFrame({"event_id": d["event_id"], "p": d["prob"].where(~no, 1 - d["prob"]),
