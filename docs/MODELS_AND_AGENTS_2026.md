@@ -49,15 +49,15 @@ To run an autonomous strategy-testing and self-improvement loop at near-zero cos
 
 | Provider | Free limit | Trains on prompts? | Use in Aegis |
 | :--- | :--- | :--- | :--- |
-| Groq | 8,000 tokens/minute on `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` | No, per its docs | Real studies, first backup |
-| Cloudflare Workers AI | 10,000 neurons/day, roughly 45 agent calls on `gpt-oss-120b` | No, and standard prompts are not kept, per its docs | Real studies, second backup |
+| Groq | 8,000 tokens/minute on `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` | No, per its docs | Real studies, first choice |
+| Cloudflare Workers AI | 10,000 neurons/day, roughly 45 agent calls on `gpt-oss-120b` | No, and standard prompts are not kept, per its docs | Real studies, backup |
 | NVIDIA (`build.nvidia.com`) | Not published | Terms unconfirmed; OpenRouter's no-training filter excludes its free models | Practice markets only |
 | OpenRouter `:free` | 50 requests/day, 1,000 after buying $10 of credit | Depends on the model; `provider.data_collection: "deny"` blocks those that do | `glm-5.3:free` connected, but busy on all 18 tries |
-| OpenRouter paid | Pay per use, capped in code at `OPENROUTER_BUDGET_USD` (default $2 in total) | No: calls are sent with `data_collection: "deny"` | DeepSeek V4.1 Flash is the first choice for real studies |
+| OpenRouter paid | Pay per use, capped in code at `OPENROUTER_BUDGET_USD` (default $2 in total) | No: calls are sent with `data_collection: "deny"` | DeepSeek V4.1 Flash, only with `--fast` |
 | Cerebras | None: answers 402 payment required | | Not usable |
 | Mistral | Unclear: its site lists free access, one tester reports payment is now required | Opt-out available | Not connected |
 
-The allowed models are listed in `aegis_agents/llm.py`. The improver uses DeepSeek until the spending cap, then the free models. It refuses practice-only models on real studies. It does not use `config/llm_providers.yaml`.
+The allowed models are listed in `aegis_agents/llm.py`. The improver runs in the background on free models by default: agents take turns, leave 30 seconds between calls, and wait up to 26 hours for limits to reset. `--fast` uses DeepSeek until the spending cap, then the free models. It refuses practice-only models on real studies. It does not use `config/llm_providers.yaml`.
 
 **Practice market results** (`python -m aegis_agents.evals.hidden_signal 3 --model NAME`, up to three signal and three no-signal trials per model; a small sample):
 

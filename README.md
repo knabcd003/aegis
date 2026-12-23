@@ -58,6 +58,7 @@ cp .env.example .env
 Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md) for current provider guidance):
 - `GROQ_API_KEY` (main provider for the improver agent)
 - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers AI, the improver's backup)
+- `OPENROUTER_API_KEY` (optional, paid; only used with `--fast`, up to `OPENROUTER_BUDGET_USD`, default 2)
 - `NVIDIA_API_KEY` (optional; the improver only allows it on practice markets)
 - Legacy path only: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY` (no longer free)
 

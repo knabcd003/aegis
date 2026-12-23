@@ -2,6 +2,10 @@
 
     python -m aegis_agents.improver STUDY.json --dry-run     # show the proposal, test nothing
     python -m aegis_agents.improver STUDY.json --steps 3
+    python -m aegis_agents.improver STUDY.json --fast        # spends OpenRouter credit
+
+By default it runs in the background on free models: it takes turns with other agents and waits for
+free limits to reset, which can take hours.
 
 The model only ever returns one edit as JSON. It runs no code, sees no single contract or outcome,
 and has no way to reach the reserve or sealed data. ``Study.test`` makes every decision. The model
@@ -19,7 +23,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from aegis_agents.llm import Ask, NoModelAvailable, ask_private
+from aegis_agents.llm import Ask, NoModelAvailable, ask_background, ask_fast, ask_private
 from aegis_platform.graph import BEFORE_EVENT, GraphError, Node, SystemGraph, compile_graph
 from aegis_platform.study import Study, StudyError, graph_diff
 from aegis_sdk import Library, LibraryError
@@ -337,11 +341,12 @@ if __name__ == "__main__":
     a.add_argument("study")
     a.add_argument("--steps", type=int, default=1)
     a.add_argument("--dry-run", action="store_true")
+    a.add_argument("--fast", action="store_true", help="use the paid model, within OPENROUTER_BUDGET_USD")
     args = a.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     load_dotenv(REPO_ROOT / ".env")
     try:
-        agent = Improver(Study(args.study, mlflow_uri=f"sqlite:///{REPO_ROOT / 'mlflow.db'}"))
+        agent = Improver(Study(args.study, mlflow_uri=f"sqlite:///{REPO_ROOT / 'mlflow.db'}"), ask_fast if args.fast else ask_background)
         for r in agent.run(args.steps, args.dry_run):
             print(json.dumps(r, indent=2, ensure_ascii=False))
     except (StudyError, NoModelAvailable) as e:

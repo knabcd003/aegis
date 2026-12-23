@@ -2,16 +2,23 @@
 
 ``ask_private`` is the default and the only route for real studies: its providers say they do not
 train on prompts. Models marked ``private=False`` may only be used on made-up practice markets, which
-``Improver`` enforces. DeepSeek is paid, through OpenRouter. All paid calls stop once the key has spent
-``OPENROUTER_BUDGET_USD`` (default 2) in total, and real studies then carry on with the free models.
+``Improver`` enforces.
+
+Free is the normal way to work. ``ask_background`` is for loops nobody is waiting on: agents take turns,
+leave a gap between calls, and wait hours if every free limit is used up. ``ask_fast`` is the only route
+that spends money, and must be asked for. It stops spending once the OpenRouter key has used
+``OPENROUTER_BUDGET_USD`` (default 2) in total, then carries on with the free models.
 """
 from __future__ import annotations
 
+import fcntl
 import logging
 import os
 import re
+import tempfile
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
 import requests
@@ -63,10 +70,8 @@ def _openrouter(id_: str, private: bool = True, max_price: tuple[float, float] |
                  bool(max_price), {"provider": route})
 
 
-_DEEPSEEK = _openrouter("deepseek/deepseek-v4.1-flash-1214", max_price=(0.3, 1.0))
-#: Tried in this order. After the paid one, Cloudflare serves the same model as Groq, so it comes before a weaker one.
+#: Tried in this order. Cloudflare serves the same model as Groq, so it comes before a weaker one.
 PRIVATE = (
-    _DEEPSEEK,
     _groq("openai/gpt-oss-120b"),
     Model("cloudflare", "@cf/openai/gpt-oss-120b", "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions",
           "CLOUDFLARE_API_TOKEN", True, 4000),
@@ -74,7 +79,7 @@ PRIVATE = (
 )
 #: OpenRouter's free models often answer "busy", so this is not in the default route
 FREE_EXTRA = (_openrouter("z-ai/glm-5.3:free"),)
-PAID = (_DEEPSEEK, _openrouter("z-ai/glm-5.3", max_price=(1.0, 3.0)))
+PAID = (_openrouter("deepseek/deepseek-v4.1-flash-1214", max_price=(0.3, 1.0)), _openrouter("z-ai/glm-5.3", max_price=(1.0, 3.0)))
 #: NVIDIA's terms on prompts are unconfirmed, and OpenRouter classes its free models as training on them.
 PRACTICE_ONLY = (_nvidia("nvidia/nemotron-3-ultra-550b-a55b"), _nvidia("nvidia/nemotron-3.5-lightning-30b-a3b"))
 MODELS = {m.name: m for m in (*PRIVATE, *FREE_EXTRA, *PAID, *PRACTICE_ONLY)}
@@ -93,12 +98,15 @@ def _within_budget(m: Model) -> bool:
     return r.json()["data"]["usage"] < float(os.getenv("OPENROUTER_BUDGET_USD", "2"))
 
 
+def _missing(m: Model) -> list[str]:
+    return [n for n in (m.key, *re.findall(r"{(\w+)}", m.url)) if not os.getenv(n)]
+
+
 def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
     """JSON reply from the first model that answers. Waits out per-minute limits."""
     errors = []
     for m in models:
-        names = [m.key, *re.findall(r"{(\w+)}", m.url)]
-        if missing := [n for n in names if not os.getenv(n)]:
+        if missing := _missing(m):
             errors.append(f"{m.name}: {', '.join(missing)} not set")
             continue
         for _ in range(3):
@@ -106,7 +114,7 @@ def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
                 if m.paid and not _within_budget(m):
                     errors.append(f"{m.name}: spending cap reached")
                     break
-                r = requests.post(m.url.format(**{n: os.environ[n] for n in names}), timeout=m.timeout,
+                r = requests.post(m.url.format(**os.environ), timeout=m.timeout,
                                   headers={"Authorization": f"Bearer {os.environ[m.key]}"},
                                   json={"model": m.id, "messages": messages, "temperature": 0.3, "max_tokens": m.max_tokens,
                                         "response_format": {"type": "json_object"}, **m.extra})
@@ -125,7 +133,52 @@ def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
 
 
 def ask_private(messages: list[dict]) -> tuple[str, str]:
+    """Free models, waiting out per-minute limits only."""
     return _ask(PRIVATE, messages)
+
+
+def ask_fast(messages: list[dict]) -> tuple[str, str]:
+    """Spends money: DeepSeek first, then the free models."""
+    return _ask((PAID[0], *PRIVATE), messages)
+
+
+#: Seconds between two background calls, across every agent on this computer
+GAP = 30
+#: Waits when all free models are used up, in seconds. The last one repeats.
+WAITS = (300, 900, 1800, 3600)
+PATIENCE = 26 * 3600  # long enough for any daily limit to reset
+TURN = Path(tempfile.gettempdir()) / "aegis-agent-turn"
+
+
+def _take_turn() -> None:
+    """Return once it is this agent's turn, at least GAP seconds after the last background call began."""
+    with open(TURN, "a+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        last = float(f.read() or 0)
+        time.sleep(min(max(0.0, last + GAP - time.time()), GAP))
+        f.seek(0)
+        f.truncate()
+        f.write(str(time.time()))
+
+
+def ask_background(messages: list[dict]) -> tuple[str, str]:
+    """Free models only, however long it takes (up to PATIENCE)."""
+    models = (*PRIVATE, *FREE_EXTRA)
+    if all(_missing(m) for m in models):
+        return _ask(models, messages)  # nothing to wait for: raises, naming the missing keys
+    waited = tries = 0
+    while True:
+        _take_turn()
+        try:
+            return _ask(models, messages)
+        except NoModelAvailable:
+            wait = WAITS[min(tries, len(WAITS) - 1)]
+            if waited + wait > PATIENCE:
+                raise
+            logger.warning("Every free model is used up or down; trying again in %d minutes", wait // 60)
+            time.sleep(wait)
+            waited, tries = waited + wait, tries + 1
 
 
 def ask_with(name: str) -> Ask:
