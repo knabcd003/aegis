@@ -4,6 +4,13 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-22: Improver agent (Phase 5a)
+
+- **`aegis_agents/improver.py`**: one edit per attempt, submitted to a study. Mistakes go back to the model and cost no attempt. It may stop and list the data it needs, and a design that failed twice cannot be retuned.
+- **`aegis_agents/llm.py`**: free Groq models only.
+- **`aegis_agents/evals/hidden_signal.py`**: a practice market with a known answer, for testing an agent or a new model without looking at real data.
+- Studies record who proposed each system, and what agents asked for.
+
 ## 2026-12-22: Studies (Phase 3a)
 
 - **`aegis_platform/study.py`**: fixed rules, hypothesis recorded before each run, a pass mark that rises with attempts, automatic retest on reserve data, one sealed exam, tamper-evident ledger, MLflow logging, and a brief that tells agents what was already tried.

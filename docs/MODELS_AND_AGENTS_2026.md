@@ -45,6 +45,13 @@ To run an autonomous strategy-testing and self-improvement loop at near-zero cos
 
 ---
 
+### Checked 2026-12-22
+- **Groq** works on the free tier for `openai/gpt-oss-120b` and `qwen/qwen3.8-27b`: 8,000 tokens per minute, and a 100-request limit in its response headers. Its docs say it does not train on prompts.
+- **Cerebras** answered "payment required" (402) for every model on this account, so it is not usable for free.
+- The improver uses Groq only (`aegis_agents/llm.py`), with no fallback to a paid provider or to one that may train on prompts. It does not use `config/llm_providers.yaml`.
+
+---
+
 ## 3. Agent Architecture
 
 Agents live in layer 4 of the blueprint. They assemble and edit system graphs, diagnose runs from Glass Box traces, and talk to the user. They never execute strategies, compute metrics or decide gates: the fixed audit platform does that in deterministic Python.

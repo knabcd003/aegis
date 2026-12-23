@@ -271,17 +271,26 @@ class Study:
 
     # ------------------------------------------------------------ the loop
 
-    def test(self, graph: SystemGraph, hypothesis: str) -> dict:
+    def check_new(self, graph: SystemGraph) -> None:
+        """Raise if this exact system was already tested."""
+        past, sid = self.ledger.entries(), graph.system_id
+        if sid == past[0]["baseline"] or any(x["kind"] == "registered" and x["system_id"] == sid for x in past):
+            old = next((x for x in past if x["kind"] == "result" and x["system_id"] == sid), None)
+            raise StudyError(f"system {sid} was already tested" + (f": {old['decision']}, {old['reason']}" if old else ""))
+
+    def record_stop(self, reason: str, needs: list[str], proposer: str) -> None:
+        """An agent found nothing worth an attempt and says what would help."""
+        with self.ledger.locked():
+            self.ledger.append("stopped", reason=reason, needs=needs, proposer=proposer)
+
+    def test(self, graph: SystemGraph, hypothesis: str, proposer: str = "user") -> dict:
         """Register, run, judge and record one proposed system."""
         if len(hypothesis.strip()) < 20:
             raise StudyError("say what you expect to happen and why (20 characters or more)")
         compile_graph(graph, self.library)
         rules, sid = self.config.rules, graph.system_id
         with self.ledger.locked():
-            past = self.ledger.entries()
-            if sid == past[0]["baseline"] or any(x["kind"] == "registered" and x["system_id"] == sid for x in past):
-                old = next((x for x in past if x["kind"] == "result" and x["system_id"] == sid), None)
-                raise StudyError(f"system {sid} was already tested" + (f": {old['decision']}, {old['reason']}" if old else ""))
+            self.check_new(graph)
             st = self.state()
             parent = self.system(st["baseline"])
             graph = graph.model_copy(update={"derived_from": parent.system_id})
@@ -289,7 +298,7 @@ class Study:
             attempt = st["attempts"] + 1
             mark = rules.pass_mark(attempt)
             self.ledger.append("registered", system_id=sid, parent=parent.system_id, hypothesis=hypothesis.strip(),
-                               edit=graph_diff(parent, graph), attempt=attempt, pass_mark=mark)
+                               edit=graph_diff(parent, graph), attempt=attempt, pass_mark=mark, proposer=proposer)
         outcomes = self._outcomes()
         try:
             run, scored = self._run(graph, self.config.open, outcomes)
@@ -340,7 +349,7 @@ class Study:
         reg = next(x for x in reversed(self.ledger.entries()) if x["kind"] == "registered" and x["system_id"] == entry["system_id"])
         with mlflow.start_run(run_name=entry["system_id"]):
             mlflow.set_tags({"decision": entry["decision"], "reason": entry["reason"], "hypothesis": reg["hypothesis"],
-                             "parent": reg["parent"], "edit": "; ".join(reg["edit"])[:4000]})
+                             "parent": reg["parent"], "proposer": reg.get("proposer", "user"), "edit": "; ".join(reg["edit"])[:4000]})
             mlflow.log_params({"system_id": entry["system_id"], "attempt": reg["attempt"], "pass_mark": reg["pass_mark"]})
             mlflow.log_metrics({f"{p}_{k}": float(v) for p in ("open", "reserve", "picks") for k, v in entry[p].items()})
             mlflow.log_artifact(str(self.dir / "systems" / f"{entry['system_id']}.json"))
@@ -389,6 +398,9 @@ class Study:
                 h = reg[x["system_id"]]
                 lines.append(f"- {x['system_id']} {x['decision'].upper()}: {h['hypothesis']} Edit: {'; '.join(h['edit'])}. Result: {x['reason']}."
                              + "".join(f" Lesson: {t}" for t in lessons.get(x["system_id"], [])))
+        stops = [x for x in e if x["kind"] == "stopped"]
+        if stops:
+            lines += ["", "## New data or components asked for", *(f"- {n}" for n in stops[-1]["needs"])]
         return "\n".join(lines)
 
 
