@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
-const API = 'http://localhost:8000/api';
+export const API = 'http://localhost:8000/api';
+export const OFFLINE = 'The Aegis server is not answering on port 8000. Start it, then reload this page.';
 
 export interface RunSummary {
   id: string;
@@ -216,9 +217,20 @@ interface Loaded<T> {
   error: string | null;
 }
 
+const CHANGED = 'aegis-changed';
+
+/** Call after something on the server changed, so every open page loads its data again. */
+export const refreshPages = () => window.dispatchEvent(new Event(CHANGED));
+
 /** Loads one address. While a new address loads, `data` still holds the previous answer. */
 export function useApi<T>(path: string | null) {
   const [state, setState] = useState<Loaded<T>>({ path: null, data: null, error: null });
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const again = () => setVersion((v) => v + 1);
+    window.addEventListener(CHANGED, again);
+    return () => window.removeEventListener(CHANGED, again);
+  }, []);
   useEffect(() => {
     if (path === null) return;
     const stop = new AbortController();
@@ -231,10 +243,10 @@ export function useApi<T>(path: string | null) {
       .catch((e: Error) => {
         if (e.name === 'AbortError') return;
         const offline = e instanceof TypeError;
-        setState({ path, data: null, error: offline ? 'The Aegis server is not answering on port 8000. Start it, then reload this page.' : e.message });
+        setState({ path, data: null, error: offline ? OFFLINE : e.message });
       });
     return () => stop.abort();
-  }, [path]);
+  }, [path, version]);
   return { data: state.data, error: state.path === path ? state.error : null, loading: path !== null && state.path !== path };
 }
 

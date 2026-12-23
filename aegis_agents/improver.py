@@ -245,7 +245,7 @@ class Improver:
         self._diagnosis: dict[str, str] = {}
         self.log = study.dir / "agent" / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S%f}.jsonl"
 
-    def prompt(self) -> list[dict]:
+    def prompt(self, idea: str = "") -> list[dict]:
         base = self.study.state()["baseline"]
         if base not in self._diagnosis:
             self._diagnosis[base] = diagnose(self.study)
@@ -253,7 +253,9 @@ class Improver:
         return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "\n\n".join([
             self.study.brief(), "# Baseline system\n" + graph_text(g), "# How the baseline does on open data\n" + self._diagnosis[base],
             "# Sources the baseline does not use\nWeigh each one: could the market's price lack it?\n" + unused_text(unused_sources(self.study.library, g)),
-            "# Library\n" + catalog_text(self.study.library, g)])}]
+            "# Library\n" + catalog_text(self.study.library, g),
+            *([f"# The owner's idea\n{idea.strip()}\n\nPropose the one edit that tests this idea, even if you doubt it; say so in the diagnosis. "
+               "If the library cannot express it, stop and list in 'needs' what is missing. Do not swap in a different idea."] if idea.strip() else [])])}]
 
     def _record(self, **data) -> None:
         self.log.parent.mkdir(exist_ok=True)
@@ -278,11 +280,11 @@ class Improver:
             raise GraphError([f"this design already failed {MAX_TRIES_PER_DESIGN} times with other settings; propose a different idea or stop"])
         return g
 
-    def propose(self) -> tuple[Reply, Optional[SystemGraph], str]:
-        """One valid proposal, or a stop. Mistakes go back to the model and cost no attempt."""
-        messages = self.prompt()
+    def propose(self, idea: str = "") -> tuple[Reply, Optional[SystemGraph], str]:
+        """One valid proposal, or a stop. Mistakes go back to the model and cost no attempt. ``idea`` is what the owner wants tried."""
+        messages = self.prompt(idea)
         self._record(messages=messages)
-        problem, asked = "", False
+        problem, asked = "", bool(idea.strip())
         for _ in range(MAX_REPAIRS + 1):
             text, model = self.ask(messages if not problem else [
                 *messages, {"role": "assistant", "content": text},

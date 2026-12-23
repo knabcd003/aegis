@@ -63,7 +63,7 @@
 | [`engines/system/llm_router/`](../engines/system/llm_router/), [`engines/system/llm_adapter.py`](../engines/system/llm_adapter.py) | **Fix** (Phase 5) | TPM-aware scheduling, response caching, real `session_quality` wiring. Provider catalog per [`MODELS_AND_AGENTS_2026.md`](./MODELS_AND_AGENTS_2026.md). `test_fallback_on_429` makes a live Groq call and should be mocked. |
 | [`engines/debate/`](../engines/debate/) | **Keep as on-demand review** (Phase 5) | The bull and bear review runs only when an agent or user requests it on a run. Reads metrics + traces; never a mandatory stage, never decides the gate. |
 | [`engines/system/token_messenger/`](../engines/system/token_messenger/), [`engines/system/node_ids.py`](../engines/system/node_ids.py) | **Review** (Phase 5) | Stages still model `SENTINEL_DEPLOY` / `SIGNAL_CARD`. Keep only if the agent layer needs a message bus. |
-| — | **New** (Phase 5) | Diagnostician, improver, assembler, conversational agent; MCP server exposing the SDK contract §12 calls. |
+| — | **Partly done** (Phase 5) | Improver (`aegis_agents/improver.py`) and chat agent (`aegis_agents/chat.py`) are built. Still to come: diagnostician, assembler; MCP server exposing the SDK contract §12 calls. |
 
 ## 5. Retired
 

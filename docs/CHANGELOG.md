@@ -4,6 +4,15 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: Chat agent
+
+- **Ask** (on every page): ask about a pipeline, run, step or pick, or describe an idea to try. It knows which page you are on, and conversations are saved in `data/chats` on your computer.
+- **It looks things up and drafts; it cannot test.** A draft is one change, checked against the library. A test starts only when the owner presses the button on the draft, because each attempt raises the bar for later ones.
+- **Answers are checked in code.** An answer that rests on no lookup is withheld. Numbers and names that are in none of its lookups are sent back once, then shown with a warning. "What it looked at" shows the exact data behind each answer.
+- **Held-back results stay hidden** from the model: runs that go past a study's open dates are shown without outcomes.
+- Free models by default. A checkbox uses the paid model, within `OPENROUTER_BUDGET_USD`.
+- Server: `/api/chats` is the only part that writes, and it refuses requests from any page other than Aegis. Code: `aegis_agents/chat.py`, `aegis_agents/chat_store.py`, `api/routers/chats.py`.
+
 ## 2026-12-23: Look inside a run
 
 - **Look inside** (`/runs/ID/inside`): the whole screen for one run. Every step shows its live data at the chosen decision time. Pick a step for what it does, what came in, what came out, how that changed over time, and its code.

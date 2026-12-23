@@ -107,7 +107,7 @@ def _missing(m: Model) -> list[str]:
     return [n for n in (m.key, *re.findall(r"{(\w+)}", m.url)) if not os.getenv(n)]
 
 
-def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
+def _ask(models: tuple[Model, ...], messages: list[dict], max_wait: float = MAX_WAIT) -> tuple[str, str]:
     """JSON reply from the first model that answers. Waits out per-minute limits."""
     errors = []
     for m in models:
@@ -130,7 +130,7 @@ def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
                 return _json_only(r.json()["choices"][0]["message"].get("content") or ""), m.name
             errors.append(f"{m.name}: {r.status_code} {r.text[:200]}")
             wait = float(r.headers.get("retry-after", MAX_WAIT + 1)) if r.status_code == 429 else None
-            if wait is None or wait > MAX_WAIT:
+            if wait is None or wait > max_wait:
                 break
             logger.info("%s is at its per-minute limit; waiting %.0fs", m.name, wait)
             time.sleep(wait + 1)
@@ -140,6 +140,14 @@ def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
 def ask_private(messages: list[dict]) -> tuple[str, str]:
     """Free models, waiting out per-minute limits only."""
     return _ask(PRIVATE, messages)
+
+
+def ask_chat(messages: list[dict]) -> tuple[str, str]:
+    """Free models, for someone who is waiting: moves on to the next model instead of waiting out a limit."""
+    try:
+        return _ask(PRIVATE, messages, max_wait=5)
+    except NoModelAvailable:
+        return ask_private(messages)
 
 
 def ask_fast(messages: list[dict]) -> tuple[str, str]:

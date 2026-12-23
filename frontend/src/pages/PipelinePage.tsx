@@ -29,7 +29,7 @@ function AttemptRow({ a }: { a: Attempt }) {
   return (
     <li className="space-y-3 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm text-[#a5a59f]">Attempt {a.attempt}, {when(a.at)}, {a.proposer === 'user' ? 'suggested in chat' : 'suggested by an agent'}</div>
+        <div className="text-sm text-[#a5a59f]">Attempt {a.attempt}, {when(a.at)}, {a.proposer === 'user' || a.proposer.startsWith('chat') ? 'suggested in chat' : 'suggested by an agent'}</div>
         <Verdict decision={a.decision} />
       </div>
       <p className="max-w-[75ch] leading-relaxed">{a.hypothesis}</p>

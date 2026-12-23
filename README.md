@@ -23,6 +23,7 @@ Build prediction and investing pipelines out of reusable pieces, test them hones
 3. **Studies.** Each idea is written down before it is tested. It must beat the market's own price on a first test, then again on unused data, then on a final test that can only be used once. The bar rises with every attempt, so luck cannot pass for skill.
 4. **Agents.** An agent reads the results, suggests one change, tests it and records what was learned. Agents use free models by default.
 5. **Dashboard.** See every pipeline, how far it has got, and the data that passed between any two steps.
+6. **Ask.** On any page, ask what happened or describe an idea. It shows what it looked at, and drafts changes that only you can test.
 
 **Words used here**
 
@@ -61,9 +62,9 @@ cp .env.example .env
 ```
 
 Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md) for current provider guidance):
-- `GROQ_API_KEY` (main provider for the improver agent)
-- `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers AI, the improver's backup)
-- `OPENROUTER_API_KEY` (optional, paid; only used with `--fast`, up to `OPENROUTER_BUDGET_USD`, default 2)
+- `GROQ_API_KEY` (main provider for the improver and the chat)
+- `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (Workers AI, the backup)
+- `OPENROUTER_API_KEY` (optional, paid; only used with `--fast` or the paid checkbox in the chat, up to `OPENROUTER_BUDGET_USD`, default 2)
 - `NVIDIA_API_KEY` (optional; the improver only allows it on practice markets)
 - Legacy path only: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY` (no longer free)
 
