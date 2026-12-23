@@ -49,19 +49,22 @@ To run an autonomous strategy-testing and self-improvement loop at near-zero cos
 
 | Provider | Free limit | Trains on prompts? | Use in Aegis |
 | :--- | :--- | :--- | :--- |
-| Groq | 8,000 tokens/minute on `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` | No, per its docs | Real studies, first choice |
-| Cloudflare Workers AI | 10,000 neurons/day, roughly 45 agent calls on `gpt-oss-120b` | No, and standard prompts are not kept, per its docs | Real studies, backup |
+| Groq | 8,000 tokens/minute on `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` | No, per its docs | Real studies, first backup |
+| Cloudflare Workers AI | 10,000 neurons/day, roughly 45 agent calls on `gpt-oss-120b` | No, and standard prompts are not kept, per its docs | Real studies, second backup |
 | NVIDIA (`build.nvidia.com`) | Not published | Terms unconfirmed; OpenRouter's no-training filter excludes its free models | Practice markets only |
-| OpenRouter `:free` | 50 requests/day, 1,000 after buying $10 of credit | Depends on the model; `provider.data_collection: "deny"` blocks those that do | Not connected |
+| OpenRouter `:free` | 50 requests/day, 1,000 after buying $10 of credit | Depends on the model; `provider.data_collection: "deny"` blocks those that do | `glm-5.3:free` connected, but busy on all 18 tries |
+| OpenRouter paid | Pay per use, capped in code at `OPENROUTER_BUDGET_USD` (default $2 in total) | No: calls are sent with `data_collection: "deny"` | DeepSeek V4.1 Flash is the first choice for real studies |
 | Cerebras | None: answers 402 payment required | | Not usable |
 | Mistral | Unclear: its site lists free access, one tester reports payment is now required | Opt-out available | Not connected |
 
-The allowed models are listed in `aegis_agents/llm.py`. The improver has no fallback to a paid provider and refuses practice-only models on real studies. It does not use `config/llm_providers.yaml`.
+The allowed models are listed in `aegis_agents/llm.py`. The improver uses DeepSeek until the spending cap, then the free models. It refuses practice-only models on real studies. It does not use `config/llm_providers.yaml`.
 
 **Practice market results** (`python -m aegis_agents.evals.hidden_signal 3 --model NAME`, up to three signal and three no-signal trials per model; a small sample):
 
 | Model | Passed | Notes |
 | :--- | :--- | :--- |
+| DeepSeek V4.1 Flash (OpenRouter, paid) | 6 of 6 | About 20 seconds per trial |
+| GLM 5.3 (OpenRouter, paid) | 6 of 6 | 20 seconds to nearly 5 minutes per trial |
 | Groq `gpt-oss-120b` | 5 of 6 | Failed once by running out of retries on unusable replies |
 | Cloudflare `gpt-oss-120b` | 5 of 6 | Same kind of failure |
 | NVIDIA Nemotron 3 Ultra (550B) | 3 of 3 answered | Found the signal on its first attempt each time, no malformed replies. All three no-signal trials timed out after 240 seconds, so it is untested there |

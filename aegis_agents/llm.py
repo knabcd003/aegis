@@ -2,8 +2,8 @@
 
 ``ask_private`` is the default and the only route for real studies: its providers say they do not
 train on prompts. Models marked ``private=False`` may only be used on made-up practice markets, which
-``Improver`` enforces. Paid models are never a fallback: they run only when named with ``ask_with``, and
-stop once the OpenRouter key has spent ``OPENROUTER_BUDGET_USD`` (default 2) in total.
+``Improver`` enforces. DeepSeek is paid, through OpenRouter. All paid calls stop once the key has spent
+``OPENROUTER_BUDGET_USD`` (default 2) in total, and real studies then carry on with the free models.
 """
 from __future__ import annotations
 
@@ -63,8 +63,10 @@ def _openrouter(id_: str, private: bool = True, max_price: tuple[float, float] |
                  bool(max_price), {"provider": route})
 
 
-#: Tried in this order. Cloudflare serves the same model as Groq, so it comes before a weaker one.
+_DEEPSEEK = _openrouter("deepseek/deepseek-v4.1-flash-1214", max_price=(0.3, 1.0))
+#: Tried in this order. After the paid one, Cloudflare serves the same model as Groq, so it comes before a weaker one.
 PRIVATE = (
+    _DEEPSEEK,
     _groq("openai/gpt-oss-120b"),
     Model("cloudflare", "@cf/openai/gpt-oss-120b", "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions",
           "CLOUDFLARE_API_TOKEN", True, 4000),
@@ -72,7 +74,7 @@ PRIVATE = (
 )
 #: OpenRouter's free models often answer "busy", so this is not in the default route
 FREE_EXTRA = (_openrouter("z-ai/glm-5.3:free"),)
-PAID = (_openrouter("z-ai/glm-5.3", max_price=(1.0, 3.0)), _openrouter("deepseek/deepseek-v4.1-flash-1214", max_price=(0.3, 1.0)))
+PAID = (_DEEPSEEK, _openrouter("z-ai/glm-5.3", max_price=(1.0, 3.0)))
 #: NVIDIA's terms on prompts are unconfirmed, and OpenRouter classes its free models as training on them.
 PRACTICE_ONLY = (_nvidia("nvidia/nemotron-3-ultra-550b-a55b"), _nvidia("nvidia/nemotron-3.5-lightning-30b-a3b"))
 MODELS = {m.name: m for m in (*PRIVATE, *FREE_EXTRA, *PAID, *PRACTICE_ONLY)}

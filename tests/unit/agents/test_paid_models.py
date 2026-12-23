@@ -1,4 +1,4 @@
-"""Paid models run only when named, stay inside the cap, and never reach a provider that trains on prompts."""
+"""Paid models stay inside the cap, and never reach a provider that trains on prompts."""
 import pytest
 
 from aegis_agents import llm
@@ -30,8 +30,12 @@ def spent(monkeypatch, usd):
     monkeypatch.setattr(llm.requests, "get", lambda *a, **k: Reply({"data": {"usage": usd}}))
 
 
-def test_no_paid_model_in_the_default_route():
-    assert not any(m.paid for m in llm.PRIVATE)
+def test_real_studies_fall_back_to_free_models_at_the_cap(sent, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    spent(monkeypatch, 0)
+    assert llm.ask_private([])[1] == llm.PAID[0].name
+    spent(monkeypatch, 1.0)
+    assert llm.ask_private([])[1] == "groq/openai/gpt-oss-120b"
 
 
 def test_paid_call_stops_at_the_cap(sent, monkeypatch):
