@@ -28,6 +28,7 @@ from aegis_sdk.library import Library, LibraryError
 from aegis_sdk.manifest import Example, Manifest, SourceExample, SourceRequest
 from aegis_sdk.params import BlockParams
 from aegis_sdk.ports import Port, resolve_min_history
+from aegis_sdk.tables import current_rows
 from aegis_sdk.types import (
     ALL_TYPES, PRICE_FIELDS, TYPES_BY_NAME, EventStream, MarketSeries, MaskFrame, PortType, PriceFrame,
     Picks, RegimeSeries, ScoreFrame, Table, Weights, describe_types,
@@ -42,5 +43,5 @@ __all__ = [
     "PortType", "PriceFrame", "ScoreFrame", "MaskFrame", "MarketSeries", "RegimeSeries", "EventStream", "Weights", "Table", "Picks",
     "ALL_TYPES", "TYPES_BY_NAME", "PRICE_FIELDS", "describe_types",
     "check", "GateReport", "GateResult", "Issue", "GATE_ORDER",
-    "Library", "LibraryError",
+    "Library", "LibraryError", "current_rows",
 ]
