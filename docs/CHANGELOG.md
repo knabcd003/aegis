@@ -93,7 +93,7 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ## [Architecture Revision — Library, Graphs, Fixed Audit] - 2026-12-02
 
-### Simulation fix (commit `0a59a1b3`, branch `fix/order-execution`)
+### Simulation fix (commit `f13bc123`, branch `fix/order-execution`)
 * `rebalance_schedule` was missing from `SignalGateConfig` and silently dropped, so every run rebalanced on Fridays only.
 * BUY orders queued ahead of same-day SELLs failed the cash check and filled days later at stale prices. Order execution now lives in one helper shared by `run()` and `run_fold()`: SELLs before BUYs, oversized BUYs resized to cash, unfillable BUYs cancelled with a recorded reason.
 * New reference: sector rotation twice-weekly, MLflow run `7247d8b39c15487b8a7333af1b6eeda4`. All earlier sector rotation baselines are invalid.

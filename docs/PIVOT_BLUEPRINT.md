@@ -191,7 +191,7 @@ Provider details and limits: [`MODELS_AND_AGENTS_2026.md`](./MODELS_AND_AGENTS_2
 
 ## 6. Reference result
 
-The sector rotation system (`config/saved_strategies/sector_rotation.json`) is the reference every new layer must reproduce. Numbers below are after the order-execution fix (commit `0a59a1b3`). **Earlier baselines, including the "117 trades / OOS Sharpe 0.461" run and the bull/bear P&L split quoted in the 2026-12-01 version of this doc, came from a simulation that filled orders days late and only ever rebalanced on Fridays. Treat them as invalid.**
+The sector rotation system (`config/saved_strategies/sector_rotation.json`) is the reference every new layer must reproduce. Numbers below are after the order-execution fix (commit `f13bc123`). **Earlier baselines, including the "117 trades / OOS Sharpe 0.461" run and the bull/bear P&L split quoted in the 2026-12-01 version of this doc, came from a simulation that filled orders days late and only ever rebalanced on Fridays. Treat them as invalid.**
 
 | | Weekly (Fri) | **Twice-weekly (Mon/Thu) — reference** |
 | :--- | ---: | ---: |
@@ -215,7 +215,7 @@ Known issues surfaced by these runs, which are good first targets for the diagno
 
 | Phase | Deliverable | Done when |
 | :--- | :--- | :--- |
-| **0. Clean reference** ✅ | Order execution fix, `rebalance_schedule` honored, reference runs logged | Commit `0a59a1b3` |
+| **0. Clean reference** ✅ | Order execution fix, `rebalance_schedule` honored, reference runs logged | Commit `f13bc123` |
 | **1. SDK core** ✅ | `aegis_sdk` 0.1.0: port types, `Block` / `Model` / `Source`, manifest, `BlockParams`, registration gates, in-memory library | Done 2026-12-20: good items pass every gate; 20 bad fixtures each fail their specific rule (`tests/unit/sdk/`). Canary gate waits for the Phase 2 executor |
 | **2. Executor + scoring engines** ✅ | Graph validation and executor with edge / node tracing, not tied to stocks or a daily calendar; execution half of `SimulationLoop` extracted into the portfolio engine. The settlement engine follows once the reference run reproduces | Sector rotation as a graph reproduces run `7247d8b…` exactly (SDK contract §14) |
 | **3a. Studies (settlement systems)** ✅ | `aegis_platform/study.py`: rules fixed up front, hypothesis recorded before the run, pass mark that rises with attempts, automatic retest on reserve data, one-time sealed exam behind the owner's passphrase (`vault.py`), tamper-evident ledger, MLflow, weekly Model refits | Done 2026-12-22: with no record of earlier work, it rejected a false lead that had passed on open data (`tests/unit/platform/test_study.py` covers the same on a synthetic market) |

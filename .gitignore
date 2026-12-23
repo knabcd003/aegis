@@ -68,6 +68,7 @@ debug/
 _v6_archive/
 audit_sessions/
 prompt_patches/
+debug_chat.txt
 logs/
 
 # Names and folders that must never be pushed (see aegis_sdk/publish.py)

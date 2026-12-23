@@ -1,6 +1,6 @@
 """Portfolio scoring engine: simulates following a system's ``Weights`` recommendations.
 
-Nothing is ordered anywhere. Execution rules match SimulationLoop as fixed in 0a59a1b3:
+Nothing is ordered anywhere. Execution rules match SimulationLoop as fixed in f13bc123:
 fill at the next session's open, SELLs before BUYs, resize BUYs to cash, cancel unfillable
 BUYs, keep unfillable SELLs pending.
 """

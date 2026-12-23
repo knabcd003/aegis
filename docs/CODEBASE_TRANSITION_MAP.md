@@ -46,7 +46,7 @@
 
 | Today | Status | Target |
 | :--- | :--- | :--- |
-| [`engines/simulation/loop.py`](../engines/simulation/loop.py) | **Split** (Phase 2) | Order execution, fills, slippage, cash, NAV and cancelled orders (`_execute_pending_orders`, fixed in `0a59a1b3`) → **portfolio scoring engine** that consumes `Weights`. Signal and ranking logic → library Blocks. Hardcoded VCL gate inputs and the `agent.enabled` path → removed. |
+| [`engines/simulation/loop.py`](../engines/simulation/loop.py) | **Split** (Phase 2) | Order execution, fills, slippage, cash, NAV and cancelled orders (`_execute_pending_orders`, fixed in `f13bc123`) → **portfolio scoring engine** that consumes `Weights`. Signal and ranking logic → library Blocks. Hardcoded VCL gate inputs and the `agent.enabled` path → removed. |
 | — | **New** (Phase 2) | Graph executor: per-decision-date evaluation, PIT slicing, warmup, edge and node tracing, LLM / Source caching. |
 | [`engines/simulation/walk_forward.py`](../engines/simulation/walk_forward.py) | **Extend** (Phase 3) | Runs graphs, calls Model `fit` per fold on purged windows. WFE needs a guard when IS Sharpe is near zero. |
 | [`engines/simulation/metrics.py`](../engines/simulation/metrics.py) | **Fix + keep** (Phase 3) | Review `compute_bootstrap_pvalue` (p-value rose as Sharpe improved) and `held_out_degradation = 1.0` when IS Sharpe ≤ 0. |

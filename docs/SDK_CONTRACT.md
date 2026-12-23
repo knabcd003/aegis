@@ -281,7 +281,7 @@ An agent gets back the exact violations, so it can fix a graph in one more call 
 
 ### 9.2 Timing semantics
 
-On each decision date in `schedule`, the graph is evaluated with data available at that day's close. The resulting `Weights` are handed to the platform, which fills orders at the next session's open (current `SimulationLoop` behavior, see the order execution rules fixed in commit `0a59a1b3`). The schedule is part of the system, so agents can change it.
+On each decision date in `schedule`, the graph is evaluated with data available at that day's close. The resulting `Weights` are handed to the platform, which fills orders at the next session's open (current `SimulationLoop` behavior, see the order execution rules fixed in commit `f13bc123`). The schedule is part of the system, so agents can change it.
 
 ### 9.3 Recommendation outputs and how they are scored
 
