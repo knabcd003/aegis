@@ -26,7 +26,6 @@ class RoutingDecision:
     litellm_kwargs: Dict[str, Any] = None
 
 
-from api.services.user_profile import UserProfileService
 
 class ProviderRouter:
     def __init__(self, user_id: str = "default", quota_tracker: Optional[QuotaTracker] = None, config_path: Optional[str] = None):
@@ -41,7 +40,7 @@ class ProviderRouter:
             with open(self.config_path, "r") as f:
                 self.config = yaml.safe_load(f)
         else:
-            self.config = UserProfileService().get_provider_config(self.user_id)
+            self.config = {}
 
         # Build lookup tables
         self.providers = {p["id"]: p for p in self.config.get("providers", [])}

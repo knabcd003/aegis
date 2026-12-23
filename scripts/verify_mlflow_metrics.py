@@ -4,11 +4,11 @@ End-to-End MLflow Metrics Verification
 Runs a synthetic backtest through the full pipeline:
   1. Generate synthetic NAV history + trade log
   2. Push through MLflowTracker.log_run()
-  3. Read back from MLflow via the same API the Promotion Gate uses
+  3. Read back from MLflow via the same API the backtest checks uses
   4. Verify all 10 required metric key names are present and non-mock
 
 This catches the silent failure case where compute_metrics outputs different
-key names than what promotion_gate.py reads from mlflow.get_run().
+key names than what backtest_checks.py reads from mlflow.get_run().
 """
 import sys
 import os
@@ -17,7 +17,7 @@ import mlflow
 # Ensure we can import engines
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from engines.sandbox.mlflow_tracker import MLflowTracker
+from engines.simulation.mlflow_tracker import MLflowTracker
 
 
 def generate_synthetic_results():
@@ -93,8 +93,8 @@ def main():
     run_id = tracker.log_run(config, results, run_type="optimization")
     print(f"    Run ID: {run_id}")
 
-    # 2. Read back metrics (exactly how Promotion Gate does it)
-    print("\n[2] Reading metrics back from MLflow (same API as Promotion Gate)...")
+    # 2. Read back metrics (exactly how the backtest checks does it)
+    print("\n[2] Reading metrics back from MLflow (same API as the backtest checks)...")
     run = mlflow.get_run(run_id)
     logged_metrics = run.data.metrics
 
@@ -113,7 +113,7 @@ def main():
         "held_out_degradation",
     ]
 
-    print("\n[3] Verifying all Promotion Gate metric keys are present:")
+    print("\n[3] Verifying all backtest metric keys are present:")
     all_present = True
     for key in GATE_METRIC_KEYS:
         value = logged_metrics.get(key)
@@ -154,7 +154,7 @@ def main():
     print("\n" + "=" * 60)
     if all_present and all(checks.values()):
         print("✅ PASS: All metrics present with correct keys and non-mock values")
-        print("   The Promotion Gate will read these keys correctly.")
+        print("   the backtest checks will read these keys correctly.")
         print("=" * 60)
         return 0
     else:

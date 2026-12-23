@@ -2,7 +2,7 @@ import pytest
 import os
 import json
 from unittest.mock import patch, MagicMock
-from engines.sandbox.mlflow_tracker import MLflowTracker
+from engines.simulation.mlflow_tracker import MLflowTracker
 
 def test_mlflow_tracker_flatten_dict():
     tracker = MLflowTracker(tracking_uri="sqlite:///:memory:")
@@ -18,7 +18,7 @@ def test_mlflow_tracker_flatten_dict():
     flat = tracker._flatten_dict(nested)
     assert flat == {"a": 1, "b.c": 2, "b.d.e": "3"}
 
-@patch("engines.sandbox.mlflow_tracker.mlflow")
+@patch("engines.simulation.mlflow_tracker.mlflow")
 def test_mlflow_tracker_log_run(mock_mlflow):
     tracker = MLflowTracker(tracking_uri="sqlite:///:memory:")
     

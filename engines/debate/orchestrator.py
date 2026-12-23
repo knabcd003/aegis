@@ -8,9 +8,9 @@ from engines.system.token_messenger.messenger import TokenMessenger
 from engines.system.token_messenger.models import WorkflowStage
 from engines.system.node_ids import NodeID
 
-class FinDebateOrchestrator:
+class DebateOrchestrator:
     """
-    Executes the 4-round adversarial FinDebate protocol.
+    Executes the 4-round adversarial debate protocol.
     Integrates directly with TokenMessenger pipeline (BACKTEST -> AUDIT -> PROMOTION).
     """
     def __init__(
@@ -46,7 +46,7 @@ class FinDebateOrchestrator:
         audit_token_value = self.messenger.consume_and_issue(
             token_value=token_value,
             workflow_id=workflow_id,
-            node_id=NodeID.FINDEBATE,
+            node_id=NodeID.DEBATE,
             expected_stage=WorkflowStage.BACKTEST,
             config_hash=config_hash,
             next_stage=WorkflowStage.AUDIT
@@ -99,7 +99,7 @@ class FinDebateOrchestrator:
                 required_revisions=["Fix Moderator output format"]
             )
 
-        # 4. Bear Win Rate Telemetry (Glass Box)
+        # 4. Bear Win Rate Telemetry
         # Note: A Bear win is defined as the strategy being REJECTED.
         bear_won = (verdict.verdict == "REJECT")
         if self.mlflow_client:
@@ -110,5 +110,5 @@ class FinDebateOrchestrator:
                 pass
 
         # 5. Token Messenger: Return the issued AUDIT token alongside verdict.
-        # The Promotion Gate will now be waiting to consume this AUDIT token.
+        # The backtest checks wait for this token.
         return verdict, audit_token_value

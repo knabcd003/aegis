@@ -1,5 +1,5 @@
 """
-Tests for the Promotion Gate metrics pipeline (Phase 4 Step 0).
+Tests for the backtest metrics pipeline (Phase 4 Step 0).
 
 Tests verify:
   - Round-trip trade matching (FIFO)

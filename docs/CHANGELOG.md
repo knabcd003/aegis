@@ -4,6 +4,12 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: Old backend removed
+
+- **Removed** what only served the retired product: 17 server routes, intake, live tracking, signal cards, account and key storage, and their scripts and tests. The server is now read-only.
+- **Renamed** what stays: the pass/fail limits are `engines/simulation/backtest_checks.py`, the component registry is `engines/components/`, and `scripts/run_e2e_evidence.py` is `scripts/run_full_backtest.py`. Saved configs that say `vcl_pipeline` still load.
+- A sector rotation backtest gives exactly the same result before and after.
+
 ## 2026-12-23: Pipeline dashboard, plain names
 
 - **Dashboard** (`/`): every pipeline, how far it has got, what needs the owner, agent spending and recent activity. **Pipeline page** (`/pipelines/NAME`): progress, current version, ideas tried, data freshness, test dates, runs and history. Backend: `aegis_platform/pipelines.py`.

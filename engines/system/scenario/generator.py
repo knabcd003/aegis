@@ -1,10 +1,10 @@
 import numpy as np
 from typing import Type
 from pydantic import BaseModel
-from engines.vcl.component import VCLComponent, ComponentRole
+from engines.components.component import Component, ComponentRole
 from engines.system.scenario.models import BootstrapRequest, ScenarioBatteryResult, ScenarioSummary
 
-class BlockBootstrapGenerator(VCLComponent):
+class BlockBootstrapGenerator(Component):
     """
     Resamples non-overlapping blocks of historical returns.
     Preserves short-run autocorrelation within blocks.
@@ -70,17 +70,17 @@ class BlockBootstrapGenerator(VCLComponent):
             
             drawdowns.append(max_dd)
             
-            # Pass/Fail evaluation: mandate expects positive e.g. 0.15 for 15% limit
+            # Pass/Fail evaluation: the limit is positive e.g. 0.15 for 15% limit
             # So max_dd (-0.22) is NOT strictly greater than -0.15, meaning it failed.
-            has_passed = (max_dd > -request.mandate_max_drawdown)
+            has_passed = (max_dd > -request.max_drawdown_limit)
             
             if has_passed:
                 passed += 1
             else:
                 desc = (
                     f"A {request.scenario_length_days}-day synthetic scenario composed of {num_blocks} random "
-                    f"{request.block_size_days}-day historical blocks. Strategy NAV broke mandate risk limits, "
-                    f"drawing down {abs(max_dd)*100:.1f}% vs mandate limit {request.mandate_max_drawdown*100:.1f}%."
+                    f"{request.block_size_days}-day historical blocks. Strategy NAV broke risk limits, "
+                    f"drawing down {abs(max_dd)*100:.1f}% vs limit {request.max_drawdown_limit*100:.1f}%."
                 )
                 failing_scenarios.append(ScenarioSummary(
                     scenario_id=f"boot_sample_{i}",

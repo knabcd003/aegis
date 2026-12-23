@@ -76,7 +76,7 @@ No model claimed an edge that was not there. Every failure was a run of unusable
 
 ## 3. Agent Architecture
 
-Agents live in layer 4 of the blueprint. They assemble and edit system graphs, diagnose runs from Glass Box traces, and talk to the user. They never execute strategies, compute metrics or decide gates: the fixed audit platform does that in deterministic Python.
+Agents live in layer 4 of the blueprint. They assemble and edit system graphs, diagnose runs from connection traces, and talk to the user. They never execute strategies, compute metrics or decide gates: the fixed audit platform does that in deterministic Python.
 
 ### 3.1 Roles
 
@@ -89,7 +89,7 @@ Agents live in layer 4 of the blueprint. They assemble and edit system graphs, d
 | `library_wrapper` | No | Coding agent that wraps open-source software into SDK items, iterating on registration-gate feedback. Gates, not the model, decide acceptance. | **Mistral Devstral** $\to$ **Cerebras** (coder) $\to$ user's own coding agent over MCP |
 | `item_llm` | Per item | LLM calls made inside `cost="llm"` library items via `ctx.llm` (e.g. headline classification). Cached by prompt fingerprint. | Declared per item; default **Local Ollama (`qwen3:8b`)** $\to$ **Groq `gpt-oss-20b`** |
 | `context_compressor` | No | Compacts traces, logs and transcripts into small structured summaries (<1.5K tokens) before other roles read them. | **Local Ollama (`qwen3:8b`)** $\to$ **Groq `gpt-oss-20b`** |
-| `review_bull` / `review_bear` / `review_moderator` | No | FinDebate, **on demand only**: an evidentiary review of a run requested by an agent or the user. Never a mandatory stage, never decides the gate. | Bull: **NVIDIA NIM** $\to$ **Groq**. Bear: **Cerebras** $\to$ **NIM**. Moderator: **Groq `gpt-oss-120b`** $\to$ **Gemini Flash** |
+| `review_bull` / `review_bear` / `review_moderator` | No | Bull and bear review, **on demand only**: an evidentiary review of a run requested by an agent or the user. Never a mandatory stage, never decides the gate. | Bull: **NVIDIA NIM** $\to$ **Groq**. Bear: **Cerebras** $\to$ **NIM**. Moderator: **Groq `gpt-oss-120b`** $\to$ **Gemini Flash** |
 | `long_context_research` | No | SEC filings, multi-quarter earnings / macro text (>50K tokens). | **Gemini Flash** (1M context) $\to$ **OpenRouter `:free` (large ctx)** |
 
 Legacy role IDs in `config/llm_providers.yaml` (`strategy_generation`, `improvement_analyzer`, `auditor_agent`, `intake_advisor`, `plain_verdict`, `nli_prefilter`, `connector_health`, …) map onto these or are dropped when the YAML is rewritten.

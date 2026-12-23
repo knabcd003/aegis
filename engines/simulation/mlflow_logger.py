@@ -1,17 +1,20 @@
 import json
 import os
+from pathlib import Path
 import shutil
 import mlflow
 from typing import Dict, Any, List
 
 from config.schema import AegisConfig
 
+DEFAULT_DB = f"sqlite:///{Path(__file__).resolve().parents[2] / 'mlflow.db'}"
+
 
 class MLflowLogger:
     """
     Handles logging of config, metrics, and trace artifacts to MLflow based on `logging.depth`.
     """
-    def __init__(self, config: AegisConfig, tracking_uri: str = "sqlite:///mlflow.db"):
+    def __init__(self, config: AegisConfig, tracking_uri: str = DEFAULT_DB):
         self.config = config
         self.run_id = config.run_id
         self.depth = config.routing.logging.depth

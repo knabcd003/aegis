@@ -30,7 +30,7 @@
 
 Sources are the only items that touch the outside world. Blocks and Models only ever see what the executor hands them.
 
-There is no role enum. Where an item sits in a system is decided by its port types and by the agent that wires it, not by a fixed pipeline position. (This replaces `ComponentRole` in `engines/vcl/component.py`.)
+There is no role enum. Where an item sits in a system is decided by its port types and by the agent that wires it, not by a fixed pipeline position. (This replaces `ComponentRole` in `engines/components/component.py`.)
 
 ---
 
@@ -234,7 +234,7 @@ A new item enters the library only if every gate passes. Failures come back as s
 6. **Canary**: the item runs inside a reference graph over one year of cached data, without errors or NaN explosion. *Not yet implemented: needs the graph executor (Phase 2). Reported as skipped.*
 7. **Trust classification**: `core` is allowed only for modules under `library/` or `aegis_sdk/`; `external` relaxes the import rules and will run in a subprocess.
 
-These replace the five gates in `engines/vcl/registry.py`. Today those mostly check that schemas compile.
+These replace the five gates in `engines/components/registry.py`. Today those mostly check that schemas compile.
 
 ### 8.1 Versioning
 
@@ -386,9 +386,9 @@ That `max_gross` value is only for this test. The reference config allocates 3 �
 
 | Today | Becomes |
 | :--- | :--- |
-| `engines/vcl/component.py` `VCLComponent` | `aegis_sdk.Block` / `Model` / `Source` |
-| `engines/vcl/registry.py` (5 gates) | SDK registration gates (§8) |
-| `engines/vcl/wrappers/*` | Re-wrapped as library items; the FinBERT gate splits into a `news_headlines` Source and a `finbert_sentiment` Block |
+| `engines/components/component.py` `Component` | `aegis_sdk.Block` / `Model` / `Source` |
+| `engines/components/registry.py` (5 gates) | SDK registration gates (§8) |
+| `engines/components/wrappers/*` | Re-wrapped as library items; the FinBERT gate splits into a `news_headlines` Source and a `finbert_sentiment` Block |
 | Ranking logic hardcoded in `SimulationLoop` / `engines/fundamental/signal_gate.py` | `trailing_return`, `top_k`, `equal_weight` Blocks |
 | Order execution and NAV in `SimulationLoop` | Platform portfolio scoring engine, which takes `Weights` |
 | `AegisConfig.signal_gate` / `position_sizing` / `agent` | The system graph |

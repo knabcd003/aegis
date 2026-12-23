@@ -10,7 +10,7 @@ import logging
 from pydantic import BaseModel, Field
 
 from engines.data_ingestion.data_engine import DataEngine
-from engines.vcl.component import VCLComponent, HealthStatus, HealthResult, ComponentRole
+from engines.components.component import Component, HealthStatus, HealthResult, ComponentRole
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ class ConnectorHealthOutput(BaseModel):
     any_degraded: bool
     can_generate_signals: bool
 
-class ConnectorHealthMonitor(VCLComponent):
+class ConnectorHealthMonitor(Component):
     """
     Monitors connector health.
     States:
@@ -55,7 +55,7 @@ class ConnectorHealthMonitor(VCLComponent):
             self._last_check_ts[connector_name] = datetime.min
 
     def execute(self, input_data: ConnectorHealthInput) -> ConnectorHealthOutput:
-        """VCL standard execution hook."""
+        """Standard execution hook."""
         states = self.run_health_checks()
         return ConnectorHealthOutput(
             states=states,
@@ -65,7 +65,7 @@ class ConnectorHealthMonitor(VCLComponent):
         )
 
     def health(self) -> HealthResult:
-        """VCL standard health hook."""
+        """Standard health hook."""
         # The monitor itself is always healthy if it can execute
         return HealthResult(status=HealthStatus.HEALTHY)
 

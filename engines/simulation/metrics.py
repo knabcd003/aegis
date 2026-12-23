@@ -1,7 +1,7 @@
 """
 Metrics Calculator (Phase 5 — Complete)
 
-Computes all performance metrics required by the Promotion Gate:
+Computes all performance metrics required by the backtest checks:
   1. Total return (optimization + held-out)
   2. CAGR
   3. Sharpe ratio (optimization + held-out)
@@ -13,7 +13,7 @@ Computes all performance metrics required by the Promotion Gate:
   9. P-value (bootstrap permutation test)
  10. Walk-forward efficiency (computed via WalkForwardValidator, stubbed here)
 
-Correlation with existing promoted strategies is handled at the Promotion Gate level,
+Correlation with other strategies is handled in the backtest checks,
 not here, because it requires access to the MLflow registry.
 """
 
@@ -231,7 +231,7 @@ def compute_metrics(
     benchmark_returns: Optional[pd.Series] = None,
 ) -> Dict[str, Any]:
     """
-    Computes all Promotion Gate metrics from simulation results.
+    Computes all backtest metrics from simulation results.
     """
     logger.info(f"compute_metrics called with {len(trade_log)} trades, {len(nav_history)} NAV points")
     
@@ -322,7 +322,7 @@ def compute_metrics(
     metrics["walk_forward_efficiency"] = 0.0
 
     # Correlation with existing — returns 0.0 until promoted strategy registry populated.
-    # The Promotion Gate handles the actual correlation check against MLflow.
+    # the backtest checks handles the actual correlation check against MLflow.
     metrics["correlation_with_existing"] = 0.0
 
     # Held-out Sharpe change percentage & degradation ratio
@@ -335,7 +335,7 @@ def compute_metrics(
         metrics["held_out_sharpe_change_pct"] = 0.0
         metrics["held_out_degradation"] = 1.0
 
-    # Convenience aliases for Promotion Gate field names
+    # Convenience aliases for the field names the checks read
     metrics["sharpe"] = metrics.get("optimization_sharpe", 0.0)
     metrics["max_drawdown"] = metrics.get("optimization_max_drawdown", 0.0)
 

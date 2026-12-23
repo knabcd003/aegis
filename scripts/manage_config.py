@@ -57,7 +57,7 @@ def init_strategy(strategy_name: str, base_config_path: str) -> str:
             "parent_version": None,
             "timestamp": datetime.utcnow().isoformat(),
             "mutation_summary": "Initial creation from template.",
-            "promoted_to_sentinel": False
+            "frozen": False
         })
         _save_lineage(lineage)
 
@@ -88,8 +88,8 @@ def save_new_version(
 
     # Check if current version is frozen
     for entry in lineage[strategy_name]:
-        if entry["version"] == current_version and entry.get("promoted_to_sentinel", False):
-            print(f"⚠️ Warning: Branching from a frozen Sentinel version (v{current_version}). The frozen version remains unchanged.")
+        if entry["version"] == current_version and entry.get("frozen", False):
+            print(f"⚠️ Warning: Branching from a frozen version (v{current_version}). The frozen version remains unchanged.")
 
     new_version = increment_version(strategy_name, current_version, is_major)
     new_config["version"] = new_version
@@ -105,7 +105,7 @@ def save_new_version(
         "parent_version": current_version,
         "timestamp": datetime.utcnow().isoformat(),
         "mutation_summary": mutation_summary,
-        "promoted_to_sentinel": False
+        "frozen": False
     }
     if audit_session_ref:
         entry["audit_session_ref"] = audit_session_ref
@@ -189,7 +189,7 @@ def diff_configs(strategy_name: str, v1: str, v2: str):
         for c in changes:
             print(f"  {c}")
 
-def promote_to_sentinel(strategy_name: str, version: str):
+def freeze_version(strategy_name: str, version: str):
     """Freezes a config version for live trading."""
     lineage = _get_lineage()
     if strategy_name not in lineage:
@@ -199,13 +199,13 @@ def promote_to_sentinel(strategy_name: str, version: str):
     found = False
     for entry in lineage[strategy_name]:
         if entry["version"] == version:
-            entry["promoted_to_sentinel"] = True
+            entry["frozen"] = True
             found = True
             break
             
     if found:
         _save_lineage(lineage)
-        print(f"🚀 Version {version} of {strategy_name} promoted to Sentinel. It is now FROZEN.")
+        print(f"🚀 Version {version} of {strategy_name} is now frozen.")
     else:
         print(f"Error: Version {version} not found in lineage.")
 
@@ -231,7 +231,7 @@ if __name__ == "__main__":
     parser_diff.add_argument("v2", help="Second version (e.g., 1.4)")
 
     # promote
-    parser_promote = subparsers.add_parser("promote", help="Freeze and promote a version to Sentinel")
+    parser_promote = subparsers.add_parser("promote", help="Freeze a version so it cannot change")
     parser_promote.add_argument("strategy_name", help="Name of the strategy")
     parser_promote.add_argument("version", help="Version to promote (e.g., 1.5)")
 
@@ -251,4 +251,4 @@ if __name__ == "__main__":
         diff_configs(args.strategy_name, args.v1, args.v2)
         
     elif args.command == "promote":
-        promote_to_sentinel(args.strategy_name, args.version)
+        freeze_version(args.strategy_name, args.version)

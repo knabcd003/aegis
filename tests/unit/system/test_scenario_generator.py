@@ -19,7 +19,7 @@ def test_block_bootstrap_generator_passing():
     
     request = BootstrapRequest(
         strategy_returns=historical_returns,
-        mandate_max_drawdown=0.10,  # 10% limit
+        max_drawdown_limit=0.10,  # 10% limit
         num_scenarios=10,
         block_size_days=10,
         scenario_length_days=50
@@ -28,7 +28,7 @@ def test_block_bootstrap_generator_passing():
     result = generator.execute(request)
     
     # All blocks will contain positive returns, or at worst a 5% drop. 
-    # That is well within the 10% mandate.
+    # That is well within the 10% limit.
     assert result.scenarios_run == 10
     assert result.scenarios_passed == 10
     assert result.pass_rate == 1.0
@@ -36,7 +36,7 @@ def test_block_bootstrap_generator_passing():
     assert len(result.failing_scenarios) == 0
 
 def test_block_bootstrap_generator_failing():
-    """Verify Generator fails scenarios that breach mandate limits and returns human-readable context."""
+    """Verify Generator fails scenarios that breach limits and returns human-readable context."""
     generator = BlockBootstrapGenerator()
     
     # Extremely volatile market: drops 5% every day
@@ -45,7 +45,7 @@ def test_block_bootstrap_generator_failing():
     # Tight 2% limit
     request = BootstrapRequest(
         strategy_returns=historical_returns,
-        mandate_max_drawdown=0.02,
+        max_drawdown_limit=0.02,
         num_scenarios=5,
         block_size_days=5,
         scenario_length_days=20
@@ -70,7 +70,7 @@ def test_expected_shortfall_calculation():
     
     request = BootstrapRequest(
         strategy_returns=historical_returns,
-        mandate_max_drawdown=0.20,
+        max_drawdown_limit=0.20,
         num_scenarios=100,
         block_size_days=5,
         scenario_length_days=10
@@ -91,7 +91,7 @@ def test_graceful_short_history_exit():
     
     request = BootstrapRequest(
         strategy_returns=[0.01, -0.01, 0.02],
-        mandate_max_drawdown=0.10,
+        max_drawdown_limit=0.10,
         num_scenarios=10,
         block_size_days=20,
         scenario_length_days=50

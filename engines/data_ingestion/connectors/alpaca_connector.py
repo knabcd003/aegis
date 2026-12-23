@@ -6,7 +6,7 @@ Free paper trading account at https://alpaca.markets
 
 Used as:
 1. Fallback price source when yfinance fails
-2. Paper trade execution for the Analyst/Sentinel engines
+2. Paper trade execution for the backtests
 """
 import os
 from typing import Dict, List, Optional, Any

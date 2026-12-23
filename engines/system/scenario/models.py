@@ -19,7 +19,7 @@ class ScenarioBatteryResult(BaseModel):
 
 class BootstrapRequest(BaseModel):
     strategy_returns: List[float]
-    mandate_max_drawdown: float
+    max_drawdown_limit: float
     num_scenarios: int = Field(default=100)
     block_size_days: int = Field(default=20)
     scenario_length_days: int = Field(default=252)

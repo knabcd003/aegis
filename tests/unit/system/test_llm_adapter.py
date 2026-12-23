@@ -72,33 +72,37 @@ def test_successful_invocation(mock_completion, mock_yaml):
     end_rpd = adapter.quota._usage.get("groq/llama-4-scout", 0)
     assert end_rpd == 1
 
-@patch('litellm.completion')
-def test_fallback_on_429(mock_completion, mock_yaml):
-    """
-    Test outcome: A RateLimitError on the primary causes the adapter to successfully
-    return a response from the secondary provider.
-    """
-    mock_success = MagicMock()
-    mock_success.choices = [MagicMock()]
-    mock_success.choices[0].message.content = "Secondary fallback response"
-    
-    # First call throws RateLimitError, second returns success
-    mock_completion.side_effect = [
-        litellm.RateLimitError(message="Slow down", llm_provider="", model=""),
-        mock_success
-    ]
+def _answer(text):
+    reply = MagicMock()
+    reply.choices = [MagicMock()]
+    reply.choices[0].message.content = text
+    return reply
 
+
+def _busy():
+    return litellm.RateLimitError(message="Slow down", llm_provider="", model="")
+
+
+@patch("engines.system.llm_adapter.time.sleep")
+@patch('litellm.completion')
+def test_busy_provider_is_tried_again_after_a_wait(mock_completion, sleep, mock_yaml):
+    mock_completion.side_effect = [_busy(), _answer("Second try")]
+    response = LLMAdapter(config_path=mock_yaml).invoke([{"role": "user", "content": "hello"}], "general")
+    assert response.provider_id == "groq" and response.content == "Second try"
+    sleep.assert_called_once()
+
+
+@patch("engines.system.llm_adapter.time.sleep")
+@patch('litellm.completion')
+def test_provider_that_stays_busy_hands_over_to_the_next(mock_completion, sleep, mock_yaml):
+    mock_completion.side_effect = [_busy(), _busy(), _answer("From the backup")]
     adapter = LLMAdapter(config_path=mock_yaml)
     response = adapter.invoke([{"role": "user", "content": "hello"}], "general")
-    
-    # The output should natively come from the secondary fallback chain gracefully
-    assert response.provider_id == "local"
-    assert response.model_id == "qwen3:8b"
-    assert response.was_primary is False
-    assert response.content == "Secondary fallback response"
-    # Primary groq should now be securely blocked for future router executions
+    assert response.provider_id == "local" and response.was_primary is False and response.content == "From the backup"
     assert adapter.quota.is_exhausted("groq/llama-4-scout")
 
+
+@patch("engines.system.llm_adapter.time.sleep", new=MagicMock())
 @patch('litellm.completion')
 def test_all_providers_exhausted(mock_completion, mock_yaml):
     """

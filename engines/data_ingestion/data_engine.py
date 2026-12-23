@@ -1,7 +1,7 @@
 """
 Data Ingestion Engine — Central data layer for the Aegis trading system.
 
-All downstream systems (Quant, Analyst, Sentinel) call this engine.
+All downstream systems (statistics and backtests) call this engine.
 It manages connectors, caches data to Parquet/JSON, and provides DuckDB queries.
 No system ever imports yfinance/FRED/Alpaca directly.
 """

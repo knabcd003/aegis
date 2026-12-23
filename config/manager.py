@@ -38,7 +38,7 @@ class ConfigManager:
             import warnings
             warnings.warn(
                 "'finbert_above' is deprecated in SignalGateConfig. "
-                "Please migrate to the 'finbert_sentiment_gate' VCL component in the signal_pipeline.",
+                "Please migrate to the 'finbert_sentiment_gate' component in the signal_pipeline.",
                 DeprecationWarning,
                 stacklevel=2
             )

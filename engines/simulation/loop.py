@@ -286,17 +286,17 @@ class SimulationLoop:
                         self.config.signal_gate.model_dump(exclude_none=True),
                     )
                     
-                    # VCL Pipeline Chaining & Metadata Propagation
-                    vcl_pipeline = getattr(self.config.signal_gate, "vcl_pipeline", [])
-                    vcl_metadata = {"sentiment_score": None, "gate_blocked": None} # Priority 3: Null safety
-                    if passed and vcl_pipeline:
-                        for component_id in vcl_pipeline:
-                            res = self._execute_vcl_gate(component_id, ticker, current_date_obj, passed)
+                    # Component pipeline Chaining & Metadata Propagation
+                    component_pipeline = getattr(self.config.signal_gate, "component_pipeline", [])
+                    component_metadata = {"sentiment_score": None, "gate_blocked": None} # Priority 3: Null safety
+                    if passed and component_pipeline:
+                        for component_id in component_pipeline:
+                            res = self._run_component(component_id, ticker, current_date_obj, passed)
                             passed = res["passed"]
-                            vcl_metadata.update({k: v for k, v in res.items() if k != "passed"})
+                            component_metadata.update({k: v for k, v in res.items() if k != "passed"})
                             
                             if not passed:
-                                vcl_metadata["gate_blocked"] = component_id
+                                component_metadata["gate_blocked"] = component_id
                                 break
                     
                     conviction = 1.0
@@ -305,7 +305,7 @@ class SimulationLoop:
                     passed = False
                     sell_signal = False
                     conviction = 0.0
-                    vcl_metadata = {"sentiment_score": None, "gate_blocked": None}
+                    component_metadata = {"sentiment_score": None, "gate_blocked": None}
 
                 current_holdings = self.positions[ticker]
 
@@ -321,7 +321,7 @@ class SimulationLoop:
                             "ticker": ticker, "action": "BUY", "shares": shares_to_buy,
                             "signal_date": current_date_obj, "signal_price": price,
                         }
-                        order.update(vcl_metadata)
+                        order.update(component_metadata)
                         pending_orders.append(order)
                 elif current_holdings > 0 and ticker not in pending_tickers:
                     entry_date = self.entry_dates.get(ticker, current_date_obj)
@@ -345,7 +345,7 @@ class SimulationLoop:
                             "ticker": ticker, "action": "SELL", "shares": current_holdings,
                             "signal_date": current_date_obj, "signal_price": price,
                         }
-                        order.update(vcl_metadata)
+                        order.update(component_metadata)
                         pending_orders.append(order)
 
         return {
@@ -479,20 +479,20 @@ class SimulationLoop:
                 if not self.config.agent.enabled:
                     passed, sell_signal = SignalGate.evaluate(signals, self.config.signal_gate.model_dump(exclude_none=True))
                     
-                    # FIX 3: VCL Pipeline Chaining & Metadata Propagation
-                    vcl_pipeline = getattr(self.config.signal_gate, "vcl_pipeline", [])
-                    vcl_metadata = {"sentiment_score": None, "gate_blocked": None} # Priority 3: Null safety
-                    if passed and vcl_pipeline:
+                    # FIX 3: Component pipeline Chaining & Metadata Propagation
+                    component_pipeline = getattr(self.config.signal_gate, "component_pipeline", [])
+                    component_metadata = {"sentiment_score": None, "gate_blocked": None} # Priority 3: Null safety
+                    if passed and component_pipeline:
                         ticker_date = current_date_obj
-                        for component_id in vcl_pipeline:
-                            # Lazy load and execute VCL component
-                            res = self._execute_vcl_gate(component_id, ticker, ticker_date, passed)
+                        for component_id in component_pipeline:
+                            # Lazy load and execute component
+                            res = self._run_component(component_id, ticker, ticker_date, passed)
                             passed = res["passed"]
-                            vcl_metadata.update({k: v for k, v in res.items() if k != "passed"})
+                            component_metadata.update({k: v for k, v in res.items() if k != "passed"})
                             
                             if not passed:
-                                logger.info(f"Signal BLOCKED by VCL component {component_id} for {ticker} on {ticker_date}")
-                                vcl_metadata["gate_blocked"] = component_id
+                                logger.info(f"Signal BLOCKED by component {component_id} for {ticker} on {ticker_date}")
+                                component_metadata["gate_blocked"] = component_id
                                 break
                     
                     conviction = 1.0 # default scalar for legacy
@@ -501,19 +501,12 @@ class SimulationLoop:
                     self.gate_events.append({
                         "date": current_date_obj, "ticker": ticker, 
                         "gate_result": passed, "margin_per_condition": signals.get("_gate_margin", {}),
-                        **vcl_metadata
+                        **component_metadata
                     })
                     if passed:
                         logger.info(f"BUY signal fired: {ticker} on {current_date}")
                 else:
-                    # v6 Agentic Mesh Routing — ARCHIVED
-                    # The v6 AgenticSupervisor has been moved to _v6_archive/analyst/.
-                    # v7 uses the autonomous pipeline (Builder → Validator → Backtest → FinDebate → Promotion Gate)
-                    # via AegisState and Token Messenger, not per-ticker agent routing.
-                    raise RuntimeError(
-                        "config.agent.enabled=True uses the v6 AgenticSupervisor which has been archived. "
-                        "v7 uses the autonomous pipeline. Set agent.enabled=False or migrate to v7 pipeline."
-                    )
+                    raise RuntimeError("config.agent.enabled=True is no longer supported. Set it to False.")
                 
                 # Generate Buy/Sell Signals
                 current_holdings = self.positions[ticker]
@@ -586,55 +579,55 @@ class SimulationLoop:
 
         return loop_results
 
-    def _execute_vcl_gate(self, component_id: str, ticker: str, date_obj: date, upstream_signal: bool) -> Dict[str, Any]:
+    def _run_component(self, component_id: str, ticker: str, date_obj: date, upstream_signal: bool) -> Dict[str, Any]:
         """
-        Executes a single VCL gate component using its execute() method with auto-discovery.
+        Executes a single component using its execute() method with auto-discovery.
         """
-        if not hasattr(self, "_vcl_registry"):
-            from engines.vcl.registry import VCLRegistry, VCLRegistrationError
+        if not hasattr(self, "_component_registry"):
+            from engines.components.registry import ComponentRegistry, ComponentRegistrationError
             import importlib
             import pkgutil
-            import engines.vcl.wrappers
-            from engines.vcl.component import VCLComponent
+            import engines.components.wrappers
+            from engines.components.component import Component
 
-            self._vcl_registry = VCLRegistry()
+            self._component_registry = ComponentRegistry()
             
-            # Auto-discovery: Scans wrappers/ and registers all VCLComponent subclasses
-            wrappers_pkg = engines.vcl.wrappers
+            # Auto-discovery: Scans wrappers/ and registers all Component subclasses
+            wrappers_pkg = engines.components.wrappers
             for _, name, is_pkg in pkgutil.iter_modules(wrappers_pkg.__path__):
                 if is_pkg: continue
                 
-                module = importlib.import_module(f"engines.vcl.wrappers.{name}")
+                module = importlib.import_module(f"engines.components.wrappers.{name}")
                 for attr_name in dir(module):
                     attr = getattr(module, attr_name)
                     if (isinstance(attr, type) and 
-                        issubclass(attr, VCLComponent) and 
-                        attr is not VCLComponent and
+                        issubclass(attr, Component) and 
+                        attr is not Component and
                         attr.__module__ == module.__name__): # Only native definitions
                         
                         try:
                             # Guarded registration: Run all 5 gates
                             comp_instance = attr()
-                            result = self._vcl_registry.register(comp_instance)
+                            result = self._component_registry.register(comp_instance)
                             
                             if not result.success:
                                 # Industrial Requirement: Raise startup error on broken components
-                                raise VCLRegistrationError(
-                                    f"VCL Component {attr.__name__} (ID: {comp_instance.component_id}) "
+                                raise ComponentRegistrationError(
+                                    f"component {attr.__name__} (ID: {comp_instance.component_id}) "
                                     f"failed gate {result.failed_gate}: {result.reason}. "
-                                    "Industrialization requires all VCL components to be HEALTHY at startup."
+                                    "Industrialization requires all components to be HEALTHY at startup."
                                 )
                         except (TypeError, Exception) as e:
                             # If it requires arguments and isn't a simple wrapper, skip or log
-                            if isinstance(e, VCLRegistrationError): raise
+                            if isinstance(e, ComponentRegistrationError): raise
                             logger.info(f"Skipping auto-discovery for {attr_name}: {e}")
                             continue
 
-            logger.info(f"VCL Registry initialized with {len(self._vcl_registry._components)} components.")
+            logger.info(f"Component registry initialized with {len(self._component_registry._components)} components.")
 
-        component = self._vcl_registry._components.get(component_id)
+        component = self._component_registry._components.get(component_id)
         if not component:
-            logger.error(f"VCL component {component_id} not found in registry")
+            logger.error(f"component {component_id} not found in registry")
             return {"passed": upstream_signal, "reason": "component_not_found"}
 
         try:
@@ -651,6 +644,6 @@ class SimulationLoop:
             out_dict["passed"] = out_dict.get("signal", upstream_signal)
             return out_dict
         except Exception as e:
-            logger.error(f"Failed to execute VCL component {component_id}: {e}")
+            logger.error(f"Failed to execute component {component_id}: {e}")
             return {"passed": upstream_signal, "reason": str(e)}
 

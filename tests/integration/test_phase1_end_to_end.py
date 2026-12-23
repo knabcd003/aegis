@@ -29,7 +29,7 @@ def run_phase1_backtest(config: Any, run_id: str) -> dict:
     loop_results["trace_events"] = [{"dummy": "trace"}]
     
     # Use MLflowTracker to log the run
-    from engines.sandbox.mlflow_tracker import MLflowTracker
+    from engines.simulation.mlflow_tracker import MLflowTracker
     tracker = MLflowTracker()
     mlflow_run_id = tracker.log_run(config.model_dump(), loop_results)
     

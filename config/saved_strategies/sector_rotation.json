@@ -13,7 +13,7 @@
     "fast_sma_days": 10,
     "slow_sma_days": 50,
     "earnings_revision_direction": null,
-    "vcl_pipeline": []
+    "component_pipeline": []
   },
   "fundamental_engine": {
     "earnings_revision": {

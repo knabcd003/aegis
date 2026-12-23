@@ -1,7 +1,7 @@
 """
 Plugin Layer (Phase 4)
 Dynamic instantiation of external/quantitative models into the live Signal Pipeline.
-Wraps models like VPIN, HMM, and Chronos to generate the `Quant Anchors` section of Signal Cards.
+Wraps models like VPIN, HMM, and Chronos to generate the `Quant Anchors` summary.
 """
 import logging
 from typing import Dict, Any, List
@@ -23,7 +23,7 @@ class PluginRegistry:
     def generate_quant_anchors(self, ticker: str, data: pd.DataFrame) -> Dict[str, Any]:
         """
         Runs all registered plugins over the recent data block and returns 
-        the aggregated Quant Anchors dictionary for the Signal Card.
+        the aggregated Quant Anchors dictionary for a pipeline.
         """
         anchors = {}
         for name, plugin in self.plugins.items():

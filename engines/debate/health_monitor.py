@@ -4,7 +4,7 @@ import time
 class BearWinRateMonitor:
     """
     Computes rolling 30-day Bear Win Rate by querying historical
-    verdicts from MLflow tracking. Used for Glass Box alerts.
+    verdicts from MLflow tracking. Used for alerts.
     """
     def __init__(self, mlflow_client: Any, experiment_id: str, alert_threshold: float = 0.75, window_days: int = 30):
         self.mlflow_client = mlflow_client

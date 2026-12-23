@@ -15,7 +15,7 @@ from typing import Optional, Dict, Any, List, Tuple
 from enum import Enum
 from pydantic import BaseModel, Field
 
-from engines.vcl.component import VCLComponent, HealthStatus, HealthResult, ComponentRole
+from engines.components.component import Component, HealthStatus, HealthResult, ComponentRole
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ class SegmentClassificationOutput(BaseModel):
     should_wake_qwen: bool
 
 
-class SegmentClassifier(VCLComponent):
+class SegmentClassifier(Component):
     """
     Singleton DeBERTa-v3-large NLI classifier for segment change detection.
     

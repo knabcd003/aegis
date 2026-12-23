@@ -9,7 +9,7 @@
         "fast_sma_days": 20,
         "slow_sma_days": 50,
         "min_sentiment_score": 0.05,
-        "vcl_pipeline": ["finbert_sentiment_gate"]
+        "component_pipeline": ["finbert_sentiment_gate"]
     },
     "fundamental_engine": {
         "earnings_revision": {"enabled": false},

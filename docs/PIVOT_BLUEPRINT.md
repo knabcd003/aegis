@@ -103,7 +103,7 @@ Every system gets exactly the same treatment, no matter who built it or what it 
 | Walk-forward | Anchored folds, WFE, Model refits per fold | `engines/simulation/walk_forward.py` |
 | Scenario battery | 50-run block bootstrap against the drawdown mandate | `engines/system/scenario/generator.py` |
 | Metrics | Partitioned IS / OOS / combined Sharpe, drawdown, p-value, profit factor, etc. | `engines/simulation/metrics.py` |
-| Gate | Deterministic pass/fail from metrics + `session_quality`; no LLM override | `engines/sentinel/promotion_gate.py` (to be moved) |
+| Gate | Deterministic pass/fail from metrics + `session_quality`; no LLM override | `engines/simulation/backtest_checks.py` (to be moved) |
 | Ledger | Parent/child MLflow runs, graph JSON, traces, trades, NAV | `engines/simulation/mlflow_logger.py` + new trace artifacts |
 
 **The connection trace** is the heart of this layer. Items never call each other, so the executor sees every value crossing every connection and records it: a fingerprint, summary statistics and, at reference scale, the full row for every edge on every decision date. Agents and humans can then ask *which node, on which date, produced the value that caused this loss*, and use replay with ablation or overrides to test the answer without re-running the whole system.
@@ -118,7 +118,7 @@ Every system gets exactly the same treatment, no matter who built it or what it 
 | Improver | Proposes one graph edit that tests the diagnosis | Diagnosis, library, lineage | One edit: param change, node swap / add / remove, or rewire |
 | Library wrapper (coding agent) | Wraps new open-source software into items | Source code, docs, gate feedback | Library items |
 
-**FinDebate** (Bull / Bear / Moderator, `engines/debate/`) is an on-demand review that an agent or the user can request on any run. It reads the run's metrics and traces and produces a cited verdict for the run page. It is not a stage every system passes through, and it never decides the gate.
+**The bull and bear review** (Bull / Bear / Moderator, `engines/debate/`) is an on-demand review that an agent or the user can request on any run. It reads the run's metrics and traces and produces a cited verdict for the run page. It is not a stage every system passes through, and it never decides the gate.
 
 Agents are optional: anything they do can be done by a human in the manual config UI or by an external agent over MCP. Model and provider choices are in [`MODELS_AND_AGENTS_2026.md`](./MODELS_AND_AGENTS_2026.md).
 

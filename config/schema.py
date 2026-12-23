@@ -1,5 +1,5 @@
 from typing import List, Optional, Literal, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 # ---------------------------------------------------------
 # Sub-Schemas
@@ -18,7 +18,7 @@ class SignalGateConfig(BaseModel):
     slow_sma_days: int = 50
     earnings_revision_direction: Optional[Literal["up", "down", "flat"]] = None
     rebalance_schedule: Literal["weekly_friday_close", "twice_weekly_mon_thu_close"] = "weekly_friday_close"
-    vcl_pipeline: List[str] = Field(default_factory=list)
+    component_pipeline: List[str] = Field(default_factory=list, validation_alias=AliasChoices("component_pipeline", "vcl_pipeline"))  # second name: older saved files
 
 
 

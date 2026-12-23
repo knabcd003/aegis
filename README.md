@@ -70,7 +70,7 @@ Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md
 ### 2. Run the older stock backtest
 
 ```bash
-./venv/bin/python scripts/run_e2e_evidence.py \
+./venv/bin/python scripts/run_full_backtest.py \
   config/saved_strategies/sector_rotation.json \
   config/gate_thresholds/sector_rotation_v1.json
 ```
