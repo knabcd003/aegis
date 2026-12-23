@@ -411,3 +411,17 @@ That `max_gross` value is only for this test. The reference config allocates 3 �
 | Fingerprints (§11) | `aegis_sdk/hashing.py` |
 
 Also built (2026-12-22): on-disk `library/` with generated `catalog.json` (`aegis_sdk/store.py`; extra private roots via `AEGIS_LIBRARY_PATHS`), graph format and validation, daily and event executor with edge and node traces, portfolio and settlement scorers (`aegis_platform/`). Daily systems evaluate every trading day (§13.5). Models run inside graphs when their label is `contract_outcome`: `fit` gets only outcomes settled by the decision time, is repeated weekly, and the final state can be frozen for testing on other data. Studies, the sealed vault and the experiment ledger are in `aegis_platform/study.py` and `vault.py`. `trust="core"` is judged by where the file is on disk, not by module name. Not yet built: `forward_return` labels, `ctx.llm` (§6), subprocess sandbox (§7), canary gate, holdout masking of traces, the `full` rebalance policy. Tests: `tests/unit/sdk/`.
+
+---
+
+## 17. Public and private items
+
+`Manifest.visibility` is `"private"` (default) or `"public"`, and belongs to one version.
+
+| Where | Rule |
+| :--- | :--- |
+| `library/` in this repo | Public versions only; `aegis_sdk.store` will not write the catalog otherwise |
+| Your own library folder | Either. It is loaded through `AEGIS_LIBRARY_PATHS` or an explicit path |
+| The same version in both | Must be the identical file |
+
+`aegis_sdk.publish` refuses a version that is private, already published, reads files stored next to it, or contains a secret or a private name. `.githooks/pre-push` applies the same scan to every new commit, and also stops studies, runs, data files, and systems that use items missing from `library/`.

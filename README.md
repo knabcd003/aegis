@@ -31,6 +31,19 @@
 
 ---
 
+## Public Framework, Private Pipelines
+
+This repo holds the platform and general-purpose library items. What you build with it can stay in your own folder.
+
+- **Your own library:** make a folder with the same layout as `library/`, then set `AEGIS_LIBRARY_PATHS` to it. Aegis loads both.
+- **Private by default:** each item version is private unless its Manifest says `visibility="public"`. Version 1.0.0 can be public while 1.1.0 stays private.
+- **Publishing:** `python -m aegis_sdk.publish ../my-library my_item@1.0.0` checks one version, shows it to you, asks, and copies it into `library/`.
+- **Push check:** run `git config core.hooksPath .githooks` once per clone. Pushes are then stopped if any new commit contains a private item, a study, results, a data file, a secret, or a word listed in your untracked `.aegis-private` file. It catches mistakes, but it can't recognise private ideas written in new words.
+
+Licensed under [MIT](./LICENSE).
+
+---
+
 ## Running Locally (Current State)
 
 ### 1. Environment Setup

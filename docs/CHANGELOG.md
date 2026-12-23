@@ -4,6 +4,14 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: Public framework, private pipelines
+
+- **Visibility per item version**: `Manifest.visibility` is `private` unless set to `public`. This repo's library refuses private versions.
+- **`aegis_sdk/publish.py`**: publishes one version from your own library, and checks every new commit before a push (`.githooks/pre-push`).
+- **Loading several libraries**: an identical published copy is loaded once; a different file under the same version is an error.
+- **`kalshi_quotes` and `kalshi_contracts`**: live and historical Kalshi market data for any series, no key needed.
+- The project is now under the MIT license.
+
 ## 2026-12-23: More free models for agents
 
 - **`aegis_agents/llm.py`**: Cloudflare Workers AI backs up Groq. NVIDIA models are available for practice markets only, and `Improver` refuses them on real studies.
