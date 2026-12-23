@@ -72,7 +72,8 @@ class Block(Item):
 class Label:
     """What a Model is trained to predict. Labels are built by the platform, never the Model."""
 
-    kind: Literal["forward_return"] = "forward_return"
+    #: contract_outcome labels are a DataFrame: contract_id, yes_won, settled_at
+    kind: Literal["forward_return", "contract_outcome"] = "forward_return"
     horizon: int = 21
 
 

@@ -117,6 +117,8 @@ class RunResult:
     source_fingerprints: dict[str, str]
     #: Raw Source frames, for the scoring engine
     sources: dict[str, pd.DataFrame] = field(repr=False, default_factory=dict)
+    #: Model node -> state fitted on the whole run
+    states: dict[str, Any] = field(repr=False, default_factory=dict)
 
     def save(self, folder: Path | str) -> Path:
         out = Path(folder)
@@ -159,11 +161,26 @@ def load_sources(nodes: list[CompiledNode], universe: list[str], start: date, en
 
 
 def run_graph(graph: SystemGraph, library: Library, start: date, end: date, *, history_start: Optional[date] = None,
-              run_id: Optional[str] = None, sources: Optional[dict[str, pd.DataFrame]] = None) -> RunResult:
-    """Run a system over [start, end]. Data from ``history_start`` on is available for warmup."""
+              run_id: Optional[str] = None, sources: Optional[dict[str, pd.DataFrame]] = None,
+              outcomes: Optional[pd.DataFrame] = None, refit_days: int = 7,
+              states: Optional[dict[str, Any]] = None) -> RunResult:
+    """Run a system over [start, end]. Data from ``history_start`` on is available for warmup.
+
+    Models learn from ``outcomes`` (contract_id, yes_won, settled_at) and are refitted every
+    ``refit_days`` using only outcomes settled by then. Passing ``states`` from an earlier run
+    freezes them instead, which is how a finished system is tested on other data.
+    """
     nodes = compile_graph(graph, library)
-    if any(n.cls.kind == "model" for n in nodes):
-        raise ExecutionError("Model items need the platform's fit policy (Phase 3); only Sources and Blocks run today")
+    models = [n for n in nodes if n.cls.kind == "model"]
+    for n in models:
+        if n.cls.label.kind != "contract_outcome":
+            raise ExecutionError(f"model '{n.name}': {n.cls.label.kind} labels are not built by the platform yet")
+        if outcomes is None and n.name not in (states or {}):
+            raise ExecutionError(f"model '{n.name}' needs outcomes to learn from, or a frozen state")
+    if outcomes is not None:
+        outcomes = outcomes[["contract_id", "yes_won", "settled_at"]]
+    fitted: dict[str, Any] = dict(states or {})
+    fitted_on: dict[str, pd.Timestamp] = {}
     run_id = run_id or graph.system_id
     history_start = history_start or start
     frames = sources if sources is not None else load_sources(nodes, graph.universe, history_start, end)
@@ -209,7 +226,18 @@ def run_graph(graph: SystemGraph, library: Library, start: date, end: date, *, h
                 continue
             ctx, t0 = Context(as_of, run_id=run_id, node_id=n.name), time.perf_counter()
             try:
-                out = items[n.name].compute(inputs, n.params, ctx)
+                if n.cls.kind == "model":
+                    if n.name not in (states or {}) and (
+                            n.name not in fitted_on or as_of - fitted_on[n.name] >= pd.Timedelta(days=refit_days)):
+                        known = outcomes[outcomes["settled_at"] <= as_of]
+                        if known.empty:
+                            node_rows.append({"node": n.name, "day": day, "status": "warmup", "detail": "no settled outcomes yet"})
+                            continue
+                        fitted[n.name] = items[n.name].fit(inputs, known.copy(), n.params, Context(as_of, run_id=run_id, node_id=f"{n.name}.fit"))
+                        fitted_on[n.name] = as_of
+                    out = items[n.name].compute(inputs, n.params, ctx, fitted[n.name])
+                else:
+                    out = items[n.name].compute(inputs, n.params, ctx)
             except Exception as e:
                 raise ExecutionError(f"node '{n.name}' ({n.cls.key()}) failed on {day.date()}: {type(e).__name__}: {e}") from e
             node_rows.append({"node": n.name, "day": day, "status": "ok", "seconds": time.perf_counter() - t0,
@@ -232,7 +260,17 @@ def run_graph(graph: SystemGraph, library: Library, start: date, end: date, *, h
         elif day >= first and day.weekday() in trade_weekdays:
             recs[day] = emitted[graph.output]
 
+    # A last fit on everything, for testing the finished system on other data
+    final = dict(states or {})
+    for n in models:
+        if n.name in final or not all(r.split(".")[0] in served or edges[r].n for r in n.feeds.values()):
+            continue
+        done = pd.Timestamp(end) + pd.Timedelta(days=1)
+        inputs = {p: served[r.split(".")[0]].as_of(done).copy() if r.split(".")[0] in served else edges[r].history() for p, r in n.feeds.items()}
+        final[n.name] = items[n.name].fit(inputs, outcomes.copy(), n.params, Context(done, run_id=run_id, node_id=f"{n.name}.fit"))
+
     return RunResult(
+        states=final,
         system_id=graph.system_id, run_id=run_id, graph=graph.model_dump(mode="json"),
         days=[d for d in all_days if d >= first], recommendations=recs,
         edges={k: e.history() for k, e in edges.items()}, edge_trace=pd.DataFrame(edge_rows),

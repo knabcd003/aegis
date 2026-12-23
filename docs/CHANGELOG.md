@@ -4,6 +4,13 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-22: Studies (Phase 3a)
+
+- **`aegis_platform/study.py`**: fixed rules, hypothesis recorded before each run, a pass mark that rises with attempts, automatic retest on reserve data, one sealed exam, tamper-evident ledger, MLflow logging, and a brief that tells agents what was already tried.
+- **`aegis_platform/vault.py`**: encrypts sealed outcomes. Only the owner's passphrase opens them. Results that are public or stored elsewhere stay readable there.
+- **Models run in graphs** with `contract_outcome` labels: weekly refits on settled outcomes only, and frozen states for testing elsewhere.
+- **Library loading is by file path**, so a second project with its own `library/` folder no longer breaks it. `trust="core"` is now judged by file location; before, any folder named `library` qualified.
+
 ## [Graph runner, stored library, settlement scoring — aegis_sdk 0.2.0] - 2026-12-22
 
 * `library/`: items stored on disk, one file per version, with a generated `catalog.json`. Rebuild with `python -m aegis_sdk.store`. First four items: `yfinance_prices`, `trailing_return`, `top_k`, `equal_weight`.

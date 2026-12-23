@@ -10,7 +10,6 @@ so a private library can live in its own repo: pass its path, or set AEGIS_LIBRA
 from __future__ import annotations
 
 import hashlib
-import importlib
 import importlib.util
 import json
 import os
@@ -47,10 +46,9 @@ def _file_hash(path: Path) -> str:
 
 
 def _import(path: Path, root: Path) -> ModuleType:
-    if root.resolve() == DEFAULT_ROOT.resolve():
-        return importlib.import_module(f"library.{path.parent.name}.{path.stem}")
+    # By path, never as "library.x": another project's own library folder may come first on sys.path
     tag = hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:8]
-    name = f"aegis_ext_{tag}_{path.parent.name}_{path.stem}"
+    name = f"aegis_lib_{tag}_{path.parent.name}_{path.stem}"
     if name in sys.modules:
         return sys.modules[name]
     spec = importlib.util.spec_from_file_location(name, path)

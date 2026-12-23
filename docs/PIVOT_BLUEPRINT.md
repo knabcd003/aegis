@@ -139,6 +139,8 @@ flowchart LR
     X --> D
 ```
 
+For settlement systems these rules are enforced by `aegis_platform/study.py`. Agents read `Study.brief()`, propose a graph and a hypothesis, and call `Study.test()`; the code decides. A system is `confirmed` only if it beats the market's own price on open data and again on reserve data. The pass mark on attempt *k* is `1 - 0.20 / k`, and reserve data has its own count.
+
 Rules:
 1. **The holdout is sealed during iteration.** The diagnostician and improver see in-sample metrics, walk-forward variance, scenario failures and IS-dated traces only. The trace API refuses holdout dates. Holdout is evaluated once, when a candidate enters `full_audit`.
 2. **One edit per child run.** Every child run tests one hypothesis grounded in a specific diagnosis (e.g. *"edge `wts.weights` sums to 1.02 whenever three names are held, and 133 buys were resized for cash. Set `per_position` to 0.33"*). No multi-knob shotgun edits.
@@ -216,7 +218,8 @@ Known issues surfaced by these runs, which are good first targets for the diagno
 | **0. Clean reference** ✅ | Order execution fix, `rebalance_schedule` honored, reference runs logged | Commit `0a59a1b3` |
 | **1. SDK core** ✅ | `aegis_sdk` 0.1.0: port types, `Block` / `Model` / `Source`, manifest, `BlockParams`, registration gates, in-memory library | Done 2026-12-20: good items pass every gate; 20 bad fixtures each fail their specific rule (`tests/unit/sdk/`). Canary gate waits for the Phase 2 executor |
 | **2. Executor + scoring engines** ✅ | Graph validation and executor with edge / node tracing, not tied to stocks or a daily calendar; execution half of `SimulationLoop` extracted into the portfolio engine. The settlement engine follows once the reference run reproduces | Sector rotation as a graph reproduces run `7247d8b…` exactly (SDK contract §14) |
-| **3. Audit platform on graphs** | Holdout, walk-forward with Model refits, scenarios, metrics, gate and MLflow, all on graph runs; trace artifacts; holdout masking; replay and trace diff | Reference run page data available via API; metric issues in §6 resolved |
+| **3a. Studies (settlement systems)** ✅ | `aegis_platform/study.py`: rules fixed up front, hypothesis recorded before the run, pass mark that rises with attempts, automatic retest on reserve data, one-time sealed exam behind the owner's passphrase (`vault.py`), tamper-evident ledger, MLflow, weekly Model refits | Done 2026-12-22: with no record of earlier work, it rejected a false lead that had passed on open data (`tests/unit/platform/test_study.py` covers the same on a synthetic market) |
+| **3b. Audit for portfolio systems** | The same study rules for `Weights` systems; scenarios; purged return labels for Models; holdout masking in a trace API; replay and trace diff | Reference run page data available via API; metric issues in §6 resolved |
 | **4. Library seed** | Port existing logic into items: prices / macro / filings / news Sources; momentum, ranking, sizing, regime filter, FinBERT Blocks; at least one Model | 15–20 registered items; at least one item wrapped end to end by a coding agent |
 | **5. Agents** | Diagnostician (deterministic first, LLM on top), improver with ratchet, assembler, conversational agent; MCP server | Agents find and fix the over-allocation on the reference system without being told |
 | **6. Run pages + conversation UI** | Run, experiment and compare pages; graph view with clickable edges; chat as the main interface; manual config editor | Every number on screen traces to MLflow or a trace artifact |

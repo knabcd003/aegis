@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import math
 import numbers
+import sys
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
@@ -395,8 +397,15 @@ def canary(cls, defaults, cache) -> GateResult:
     return GateResult("canary", "skipped", note="needs the graph executor (Phase 2)")
 
 
+def _in_aegis(cls) -> bool:
+    """Judged by where the code is on disk: any project can have a folder called library."""
+    repo = Path(__file__).resolve().parents[2]
+    file = getattr(sys.modules.get(cls.__module__), "__file__", None)
+    return bool(file) and any(Path(file).resolve().is_relative_to(repo / d) for d in ("library", "aegis_sdk"))
+
+
 def trust(cls, defaults, cache) -> GateResult:
-    if cls.trust == "core" and not cls.__module__.startswith(("library.", "aegis_sdk.")):
+    if cls.trust == "core" and not _in_aegis(cls):
         return _result("trust", [Issue("core_outside_repo", f"trust='core' is only for items under library/ (module is {cls.__module__})",
                                        "Use trust='wrapped' for agent-wrapped items.")])
     if cls.trust == "external":
