@@ -101,12 +101,13 @@ async def health_check() -> Dict[str, Any]:
         }
     }
 
-from api.routers import quant, analyst, mlops, stream, systems, audit, health, improvements, portfolio, openclaw, pipeline_events, intake, intake_validate, intake_confirm, budget, setup, aria, runs
+from api.routers import quant, analyst, mlops, stream, systems, audit, health, improvements, portfolio, openclaw, pipeline_events, intake, intake_validate, intake_confirm, budget, setup, aria, runs, pipelines
 
 # ============================================================
 # API Routers
 # ============================================================
 app.include_router(runs.router, prefix="/api/runs", tags=["Runs"])
+app.include_router(pipelines.router, prefix="/api/pipelines", tags=["Pipelines"])
 app.include_router(quant.router, prefix="/api/quant", tags=["Quant"])
 app.include_router(analyst.router, prefix="/api/analyst", tags=["Analyst"])
 app.include_router(stream.router, prefix="/api/ws", tags=["Streaming"])

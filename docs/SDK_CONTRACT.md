@@ -9,7 +9,7 @@
 **Goals**
 1. Any library item can be connected to any other item whose port types match. Agents assemble by type, not by reading code.
 2. An agent understands an item entirely from its manifest: what goes in, what comes out, what the knobs are, how it fails. Internals stay a black box.
-3. Every value crossing every edge is recorded by the platform without the item's cooperation (the Glass Box).
+3. Every value crossing every edge is recorded by the platform without the item's cooperation.
 4. Point-in-time correctness holds by construction: an item cannot see data that was not available at the decision time.
 5. Wrapping existing open-source software (a library, an ML model, a regression, an LLM prompt) is mechanical enough for a coding agent to do, with automatic checks that tell it what is wrong.
 
@@ -309,7 +309,7 @@ How `Picks` systems differ from `Weights` systems:
 | Every transform, model, filter, ranking, sizing rule | Order generation from target weights |
 | Decision schedule | Simulated fills or settlement, slippage, fees, cash, position accounting, NAV |
 | Recommendations (`Weights` or `Picks`) | Holdout split, walk-forward folds, scenario battery |
-|  | Metrics, gates, MLflow logging, Glass Box traces |
+|  | Metrics, gates, MLflow logging, connection traces |
 
 Execution policy settings live with the platform run configuration, not the graph: `slippage_bps`, `min_hold_days`, `max_gross` (default 1.0), and `rebalance_policy`:
 - `enter_exit_only`: open new names, close dropped names, never trim. This matches today's `SimulationLoop` and is needed to reproduce the reference run.
@@ -319,7 +319,7 @@ Stop-losses that act between decision dates are a platform execution setting in 
 
 ---
 
-## 11. Glass Box: what is recorded
+## 11. What is recorded on each connection
 
 Because the executor makes every call, it records everything without the items' involvement.
 
@@ -370,7 +370,7 @@ These are exposed as Python functions and as MCP tools. The conversational agent
 2. **Vectorized fast path.** Per-decision-date evaluation is simple and PIT-safe but slower. A later vectorized executor is allowed only if it reproduces per-date outputs exactly on the reference suite.
 3. **Multi-asset-class types.** Futures, FX and options need extra port types (contract roll, greeks). Out of scope for v0.1.
 4. **Universe selection as a node.** Today the universe is fixed per system. A screening Source with PIT membership would make it a graph decision.
-5. **Evaluation cadence.** If the graph is evaluated only on decision dates, a Block's output edge has one row per decision date, so a "20-row" smoothing window means 20 rebalances, and its meaning changes when an agent changes the schedule. The alternative is to evaluate every node on every trading day and use the schedule only to decide when `Weights` are traded. That keeps every lookback in trading days, gives daily Glass Box traces, and resolves question 1, at the cost of more calls for `llm` items (mitigated by caching). Recommended: daily evaluation. To be decided before the Phase 2 executor.
+5. **Evaluation cadence.** If the graph is evaluated only on decision dates, a Block's output edge has one row per decision date, so a "20-row" smoothing window means 20 rebalances, and its meaning changes when an agent changes the schedule. The alternative is to evaluate every node on every trading day and use the schedule only to decide when `Weights` are traded. That keeps every lookback in trading days, gives daily connection traces, and resolves question 1, at the cost of more calls for `llm` items (mitigated by caching). Recommended: daily evaluation. To be decided before the Phase 2 executor.
 
 ---
 

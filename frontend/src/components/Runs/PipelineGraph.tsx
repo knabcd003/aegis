@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { words, type RunDetail, type RunNode } from '@/components/Runs/runs';
+import { stepTitle, type RunDetail, type RunNode } from '@/components/Runs/runs';
 
 const COLUMN = 226;
 const ROW = 104;
 
-type StepNode = Node<{ step: RunNode; isOutput: boolean }, 'step'>;
+type Pictured = Pick<RunDetail, 'nodes' | 'graph'>;
+type StepNode = Node<{ step: RunNode; title: string; isOutput: boolean }, 'step'>;
 
 const KIND = {
   source: { label: 'Data', stripe: 'bg-[#accec5]', text: 'text-[#accec5]' },
@@ -15,15 +16,14 @@ const KIND = {
 };
 
 function Step({ data, selected }: NodeProps<StepNode>) {
-  const { step, isOutput } = data;
+  const { step, title, isOutput } = data;
   const kind = KIND[step.kind];
   return (
     <div className={`relative w-[186px] overflow-hidden rounded-lg border bg-[#1c1c1a] pl-4 pr-3 py-2.5 ${selected ? 'border-[#e5e2de]' : 'border-white/15 hover:border-white/40'}`}>
       <span className={`absolute inset-y-0 left-0 w-1 ${kind.stripe}`} />
       {step.kind !== 'source' && <Handle type="target" position={Position.Left} isConnectable={false} />}
       <div className={`text-[11px] ${kind.text}`}>{isOutput ? 'Final picks' : kind.label}</div>
-      <div className="truncate text-sm font-medium text-[#e5e2de]">{words(step.name)}</div>
-      <div className="truncate text-[11px] text-[#a5a59f]" title={step.item}>{step.item}</div>
+      <div className="line-clamp-2 min-h-[2.5em] text-[13px] font-medium leading-tight text-[#e5e2de]" title={step.summary ?? undefined}>{title}</div>
       {!isOutput && <Handle type="source" position={Position.Right} isConnectable={false} />}
     </div>
   );
@@ -32,7 +32,7 @@ function Step({ data, selected }: NodeProps<StepNode>) {
 const nodeTypes = { step: Step };
 
 /** Left to right by dependency. Data sits just before the first step that reads it. */
-function place(run: RunDetail): Map<string, { x: number; y: number }> {
+function place(run: Pictured): Map<string, { x: number; y: number }> {
   const links = run.graph.edges.map(([a, b]) => [a.split('.')[0], b.split('.')[0]] as const);
   const depth = new Map(run.nodes.map((n) => [n.name, 0]));
   for (let pass = 0; pass < run.nodes.length; pass++)
@@ -60,7 +60,7 @@ function place(run: RunDetail): Map<string, { x: number; y: number }> {
 }
 
 interface Props {
-  run: RunDetail;
+  run: Pictured;
   selectedStep: string | null;
   selectedConnection: string | null;
   onStep: (name: string) => void;
@@ -71,7 +71,7 @@ export function PipelineGraph({ run, selectedStep, selectedConnection, onStep, o
   const places = useMemo(() => place(run), [run]);
   const nodes: StepNode[] = run.nodes.map((step) => ({
     id: step.name, type: 'step', position: places.get(step.name)!, selected: step.name === selectedStep,
-    data: { step, isOutput: run.graph.output.split('.')[0] === step.name }, ariaLabel: `${words(step.name)}, ${step.item}`,
+    data: { step, title: stepTitle(run.nodes, step.name), isOutput: run.graph.output.split('.')[0] === step.name }, ariaLabel: stepTitle(run.nodes, step.name),
   }));
   const edges: Edge[] = run.graph.edges.map(([from, to]) => {
     const on = from === selectedConnection;
@@ -80,7 +80,7 @@ export function PipelineGraph({ run, selectedStep, selectedConnection, onStep, o
     return {
       id: `${from}>${to}`, source: from.split('.')[0], target: to.split('.')[0], interactionWidth: 28, zIndex: on ? 1 : 0,
       style: { stroke: color, strokeWidth: on ? 3 : 1.5, cursor: 'pointer' }, markerEnd: { type: MarkerType.ArrowClosed, color },
-      ariaLabel: `Data from ${words(from.split('.')[0])} to ${words(to.split('.')[0])}`,
+      ariaLabel: `Data from ${stepTitle(run.nodes, from.split('.')[0])} to ${stepTitle(run.nodes, to.split('.')[0])}`,
     };
   });
   return (

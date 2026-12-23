@@ -92,10 +92,15 @@ def _json_only(text: str) -> str:
     return fenced.group(1) if fenced else text
 
 
-def _within_budget(m: Model) -> bool:
-    r = requests.get("https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {os.environ[m.key]}"}, timeout=30)
+def budget() -> float:
+    return float(os.getenv("OPENROUTER_BUDGET_USD", "2"))
+
+
+def openrouter_usage() -> dict:
+    """What the key has spent in dollars, and today's free requests."""
+    r = requests.get("https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"}, timeout=30)
     r.raise_for_status()
-    return r.json()["data"]["usage"] < float(os.getenv("OPENROUTER_BUDGET_USD", "2"))
+    return r.json()["data"]
 
 
 def _missing(m: Model) -> list[str]:
@@ -111,7 +116,7 @@ def _ask(models: tuple[Model, ...], messages: list[dict]) -> tuple[str, str]:
             continue
         for _ in range(3):
             try:
-                if m.paid and not _within_budget(m):
+                if m.paid and openrouter_usage()["usage"] >= budget():
                     errors.append(f"{m.name}: spending cap reached")
                     break
                 r = requests.post(m.url.format(**os.environ), timeout=m.timeout,

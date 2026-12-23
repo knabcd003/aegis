@@ -48,7 +48,7 @@ flowchart TB
         EX["Graph executor<br/>(PIT slicing, edge + node tracing)"]
         EXE["Execution engine<br/>(orders, fills, slippage, NAV)"]
         EV["Evaluation<br/>(holdout, walk-forward, scenarios, metrics, gate)"]
-        LED["MLflow ledger + Glass Box traces"]
+        LED["MLflow ledger + connection traces"]
         EX --> EXE --> EV --> LED
     end
 
@@ -106,7 +106,7 @@ Every system gets exactly the same treatment, no matter who built it or what it 
 | Gate | Deterministic pass/fail from metrics + `session_quality`; no LLM override | `engines/sentinel/promotion_gate.py` (to be moved) |
 | Ledger | Parent/child MLflow runs, graph JSON, traces, trades, NAV | `engines/simulation/mlflow_logger.py` + new trace artifacts |
 
-**The Glass Box** is the heart of this layer. Items never call each other, so the executor sees every value crossing every connection and records it: a fingerprint, summary statistics and, at reference scale, the full row for every edge on every decision date. Agents and humans can then ask *which node, on which date, produced the value that caused this loss*, and use replay with ablation or overrides to test the answer without re-running the whole system.
+**The connection trace** is the heart of this layer. Items never call each other, so the executor sees every value crossing every connection and records it: a fingerprint, summary statistics and, at reference scale, the full row for every edge on every decision date. Agents and humans can then ask *which node, on which date, produced the value that caused this loss*, and use replay with ablation or overrides to test the answer without re-running the whole system.
 
 ### 2.4 Layer 4: Agents
 
@@ -252,5 +252,5 @@ File-by-file keep / refactor / rebuild / retire status: [`CODEBASE_TRANSITION_MA
 | VCL component | **Library item** (Source / Block / Model) |
 | Pipeline stage, role (`gate_condition`, `auditor`, …) | Item's **port types**; position is decided by the graph |
 | `v1 → v2` system upgrade | A new system with a **`derived_from`** lineage link |
-| Glass Box (retail view) | **Glass Box**: edge and node traces of a run |
+| Glass Box (retail view) | **Connection trace**: what passed between the steps of a run |
 | Proving Ground / Live Small / Live Full | **Evaluation tiers**: `quick_iter`, `full_audit`, `paper_verify` |

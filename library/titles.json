@@ -1,0 +1,8 @@
+{
+  "equal_weight": "Split money equally",
+  "kalshi_contracts": "Kalshi contracts",
+  "kalshi_quotes": "Kalshi prices",
+  "top_k": "Keep the top scorers",
+  "trailing_return": "Recent price gain",
+  "yfinance_prices": "Daily stock prices"
+}

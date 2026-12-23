@@ -1,9 +1,9 @@
-import { show, words, type Cell, type RunDetail } from '@/components/Runs/runs';
+import { show, stepTitle, words, type Cell, type RunDetail } from '@/components/Runs/runs';
 
 const link = 'text-left underline decoration-white/30 underline-offset-4 hover:decoration-white';
 
 /** What one step does, how it was set up, and how it behaved in this run. */
-export function StepInfo({ run, name, onConnection }: { run: RunDetail; name: string; onConnection: (ref: string) => void }) {
+export function StepInfo({ run, name, onConnection }: { run: Pick<RunDetail, 'nodes' | 'graph'>; name: string; onConnection?: (ref: string) => void }) {
   const step = run.nodes.find((n) => n.name === name);
   if (!step) return null;
   const incoming = run.graph.edges.filter(([, b]) => b.split('.')[0] === name);
@@ -15,7 +15,7 @@ export function StepInfo({ run, name, onConnection }: { run: RunDetail; name: st
   return (
     <section aria-label="Step details" className="space-y-6">
       <div>
-        <h3 className="font-headline text-2xl font-light">{words(name)}</h3>
+        <h3 className="font-headline text-2xl font-light">{stepTitle(run.nodes, name)}</h3>
         <p className="text-sm text-[#a5a59f]">{step.item}{step.visibility && `, ${step.visibility}`}</p>
       </div>
       <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
@@ -30,7 +30,7 @@ export function StepInfo({ run, name, onConnection }: { run: RunDetail; name: st
           )}
         </div>
         <div className="space-y-6 text-sm">
-          {step.kind !== 'source' && (
+          {asked > 0 && (
             <div>
               <h4 className="mb-1 font-medium">In this run</h4>
               <p className="text-[#c9c7c2]">
@@ -41,17 +41,17 @@ export function StepInfo({ run, name, onConnection }: { run: RunDetail; name: st
               ))}
             </div>
           )}
-          <div>
+          {onConnection && <div>
             <h4 className="mb-1 font-medium">See its data</h4>
             <ul className="space-y-1.5">
               {incoming.map(([a, b]) => (
-                <li key={a + b}><button className={link} onClick={() => onConnection(a)}>Received from {words(a.split('.')[0])}</button></li>
+                <li key={a + b}><button className={link} onClick={() => onConnection(a)}>Received from {stepTitle(run.nodes, a.split('.')[0])}</button></li>
               ))}
               {outgoing.map((a) => (
                 <li key={a}><button className={link} onClick={() => onConnection(a)}>{step.kind === 'source' ? 'The data it holds' : 'What it sent on'}</button></li>
               ))}
             </ul>
-          </div>
+          </div>}
           {settings.length > 0 && (
             <div>
               <h4 className="mb-1 font-medium">Settings</h4>

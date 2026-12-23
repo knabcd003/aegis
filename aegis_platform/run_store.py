@@ -54,6 +54,34 @@ def _source(roots: tuple[Path, ...], stamp: tuple, item: str, params: str, unive
     return frame.sort_values("available_at", kind="stable").reset_index(drop=True), fingerprint(frame)
 
 
+def titles(workspace: Path) -> dict[str, str]:
+    """Plain names for library items, from the ``titles.json`` beside each library. Wording only: no effect on a run."""
+    return {k: v for root in workspace_library(workspace)[0] for k, v in _read_json(root / "titles.json").items()}
+
+
+def describe_nodes(graph: dict, lib: Optional[Library], names: dict[str, str], trace: Optional[pd.DataFrame] = None) -> list[dict]:
+    """Each step of a system: what it is, how it is set and, given a run's trace, how it behaved."""
+    nodes = []
+    for name, n in graph["nodes"].items():
+        t = trace[trace["node"] == name] if trace is not None else None
+        ran, waited = (0, 0) if t is None else (int((t["status"] == "ok").sum()), int((t["status"] == "warmup").sum()))
+        about = lib.get(n["item"]).describe() if lib and n["item"] in lib else {}
+        fed = any(b.split(".")[0] == name for _, b in graph["edges"])
+        nodes.append({
+            "name": name, "title": names.get(n["item"].split("@")[0]), "item": n["item"], "params": n["params"], "kind": about.get("kind") or ("block" if fed else "source"),
+            **{k: about.get(k) for k in ("summary", "explanation", "failure_modes", "inputs", "outputs", "visibility")},
+            "param_info": (about.get("params") or {}).get("properties", {}), "ran": ran, "waited": waited,
+            "waiting_for": t.loc[t["status"] == "warmup", "detail"].value_counts().head(3).to_dict() if waited else {},
+            "seconds": float(t["seconds"].sum()) if ran else 0.0})
+    return nodes
+
+
+def workspace_library(workspace: Path) -> tuple:
+    """Arguments for ``_library``: this repo's items, then the workspace's own."""
+    roots = tuple(dict.fromkeys(p for p in (DEFAULT_ROOT, workspace / "library") if p.is_dir()))
+    return roots, tuple((r / CATALOG).stat().st_mtime if (r / CATALOG).exists() else 0 for r in roots)
+
+
 class Run:
     def __init__(self, folder: Path, workspace: Path):
         self.folder, self.workspace = folder, workspace
@@ -106,19 +134,7 @@ class Run:
             lib = self.library()
         except Exception as e:  # the run itself is still readable
             problems.append(f"The library could not be loaded, so item descriptions and source data are missing: {e}")
-        nodes = []
-        for name, n in self.graph["nodes"].items():
-            t = trace[trace["node"] == name]
-            about = lib.get(n["item"]).describe() if lib and n["item"] in lib else {}
-            nodes.append({
-                "name": name, "item": n["item"], "params": n["params"],
-                "kind": about.get("kind") or ("source" if t.empty else "block"),
-                **{k: about.get(k) for k in ("summary", "explanation", "failure_modes", "inputs", "outputs", "visibility")},
-                "param_info": (about.get("params") or {}).get("properties", {}),
-                "ran": int((t["status"] == "ok").sum()), "waited": int((t["status"] == "warmup").sum()),
-                "waiting_for": t.loc[t["status"] == "warmup", "detail"].value_counts().head(3).to_dict(),
-                "seconds": float(t["seconds"].sum()) if "seconds" in t else 0.0})
-        return {**self.summary(), "study_result": self._study(), "graph": {k: v for k, v in self.graph.items() if k != "nodes"}, "nodes": nodes,
+        return {**self.summary(), "study_result": self._study(), "graph": {k: v for k, v in self.graph.items() if k != "nodes"}, "nodes": describe_nodes(self.graph, lib, titles(self.workspace), trace),
                 "moments": [pd.Timestamp(d).isoformat() for d in sorted(trace["day"].unique())],
                 "edge_counts": {ref: {"moments": len(g), "rows": int(g["count"].sum()), "missing": int(g["nan"].sum())} for ref, g in edges.groupby("edge")},
                 "metrics": self.metrics(), "problems": problems}
@@ -140,8 +156,7 @@ class Run:
         return _library(*self._library_key())
 
     def _library_key(self) -> tuple:
-        roots = tuple(dict.fromkeys(p for p in (DEFAULT_ROOT, self.workspace / "library") if p.is_dir()))
-        return roots, tuple((r / CATALOG).stat().st_mtime if (r / CATALOG).exists() else 0 for r in roots)
+        return workspace_library(self.workspace)
 
     def _window(self) -> tuple[str, str]:
         if self.meta.get("data_window"):
@@ -243,17 +258,17 @@ class RunStore:
     def __init__(self, folders: Optional[list[Path]] = None):
         self.folders = folders
 
-    def _runs(self) -> dict[str, Run]:
+    def runs(self) -> dict[str, Run]:
         found = [Run(p.parent, w) for w in (self.folders or workspaces())
                  for pattern in ("runs/*/run.json", "studies/*/runs/*/run.json") for p in w.glob(pattern)]
         return {r.id: r for r in found}
 
     def list(self) -> list[dict]:
-        return sorted((r.summary() for r in self._runs().values()), key=lambda r: r["saved_at"], reverse=True)
+        return sorted((r.summary() for r in self.runs().values()), key=lambda r: r["saved_at"], reverse=True)
 
     def get(self, run_id: str) -> Run:
         """Runs are looked up among those found, so an id can never name another path."""
         try:
-            return self._runs()[run_id]
+            return self.runs()[run_id]
         except KeyError:
             raise RunNotFound(f"no run {run_id}") from None

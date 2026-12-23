@@ -1,5 +1,5 @@
 import { useDeferredValue, useState } from 'react';
-import { show, useRunsApi, when, words, type Connection, type RunDetail } from '@/components/Runs/runs';
+import { show, stepTitle, useApi, when, words, type Connection, type RunDetail } from '@/components/Runs/runs';
 
 const PAGE = 50;
 
@@ -9,7 +9,7 @@ export function ConnectionData({ run, from, at, onStep }: { run: RunDetail; from
   const [page, setPage] = useState(0);
   const text = useDeferredValue(search);
   const query = new URLSearchParams({ at, search: text, offset: String(page * PAGE), limit: String(PAGE) });
-  const { data, error, loading } = useRunsApi<Connection>(`/${run.id}/connections/${from}?${query}`);
+  const { data, error, loading } = useApi<Connection>(`/runs/${run.id}/connections/${from}?${query}`);
   const step = from.split('.')[0];
   const readers = [...new Set(run.graph.edges.filter(([a]) => a === from).map(([, b]) => b.split('.')[0]))];
   const link = 'underline decoration-white/30 underline-offset-4 hover:decoration-white';
@@ -19,10 +19,10 @@ export function ConnectionData({ run, from, at, onStep }: { run: RunDetail; from
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h3 className="font-headline text-2xl font-light">
-            <button className={link} onClick={() => onStep(step)}>{words(step)}</button>
+            <button className={link} onClick={() => onStep(step)}>{stepTitle(run.nodes, step)}</button>
             {readers.length > 0 && <span className="text-[#a5a59f]"> to </span>}
             {readers.map((r, i) => (
-              <span key={r}>{i > 0 && ', '}<button className={link} onClick={() => onStep(r)}>{words(r)}</button></span>
+              <span key={r}>{i > 0 && ', '}<button className={link} onClick={() => onStep(r)}>{stepTitle(run.nodes, r)}</button></span>
             ))}
           </h3>
           <p className="mt-1 text-sm text-[#a5a59f]">

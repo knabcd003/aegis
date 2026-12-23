@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const API = 'http://localhost:8000/api/runs';
+const API = 'http://localhost:8000/api';
 
 export interface RunSummary {
   id: string;
@@ -23,6 +23,7 @@ export interface PortInfo {
 
 export interface RunNode {
   name: string;
+  title: string | null;
   item: string;
   kind: 'source' | 'block' | 'model';
   params: Record<string, unknown>;
@@ -66,6 +67,101 @@ export interface RunDetail extends Omit<RunSummary, 'nodes'> {
   problems: string[];
 }
 
+export interface Attempt {
+  system_id: string;
+  at: string;
+  attempt: number;
+  hypothesis: string;
+  edit: string[];
+  proposer: string;
+  pass_mark: number;
+  decision: string | null;
+  reason: string | null;
+  first_test: number | null;
+  retest: number | null;
+  retest_pass_mark: number | null;
+  picks: { recommended?: number; roi?: number };
+  lessons: string[];
+  run_id: string | null;
+}
+
+export interface Progress {
+  attempts: number;
+  attempts_before_study: number;
+  next_pass_mark: number;
+  passed_first: number;
+  retests: number;
+  next_retest_mark: number;
+  confirmed: number;
+  exam: 'passed' | 'failed' | 'used' | 'none' | 'waiting' | 'locked' | 'unlocked';
+  exam_needs: number;
+}
+
+export interface PipelineSummary {
+  id: string;
+  title: string;
+  goal: string;
+  workspace: string;
+  status: { state: 'unstudied' | 'new' | 'searching' | 'ready' | 'proven' | 'failed'; label: string; next: string };
+  progress: Progress | null;
+  needs_you: string[];
+  runs: number;
+  systems: number;
+  last_activity: string | null;
+}
+
+export interface Activity {
+  at: string;
+  text: string;
+  more: string | null;
+  pipeline?: string;
+  title?: string;
+}
+
+export interface Overview {
+  pipelines: PipelineSummary[];
+  activity: Activity[];
+}
+
+export interface Agents {
+  free_models: string[];
+  paid_model: string | null;
+  budget: number;
+  spent: number | null;
+}
+
+export interface ModelConnection {
+  provider: string;
+  model: string;
+  use: string;
+  missing: string[];
+}
+
+interface Span {
+  start: string;
+  end: string;
+}
+
+export interface PipelineDetail extends PipelineSummary {
+  problems: string[];
+  attempts: Attempt[];
+  activity: Activity[];
+  current: { system_id: string; description: string; graph: RunDetail['graph']; nodes: RunNode[]; run_id: string | null };
+  earlier: { name: string; attempts: number; lesson: string }[];
+  wanted: { at: string; reason: string; needs: string[] } | null;
+  windows: { practice: Span; retest: Span[]; final: Span[] } | null;
+  run_list: RunSummary[];
+}
+
+export interface DataSource {
+  name: string;
+  item: string;
+  summary: string;
+  rows: number;
+  newest: string | null;
+  problem: string | null;
+}
+
 export type Cell = string | number | boolean | null;
 
 export interface Connection {
@@ -92,7 +188,7 @@ interface Loaded<T> {
 }
 
 /** Loads one address. While a new address loads, `data` still holds the previous answer. */
-export function useRunsApi<T>(path: string | null) {
+export function useApi<T>(path: string | null) {
   const [state, setState] = useState<Loaded<T>>({ path: null, data: null, error: null });
   useEffect(() => {
     if (path === null) return;
@@ -124,6 +220,19 @@ const VERDICTS: Record<string, { label: string; tone: 'good' | 'mixed' | 'bad' }
 export const verdict = (decision: string | null | undefined) => (decision ? VERDICTS[decision] ?? { label: decision, tone: 'mixed' as const } : null);
 
 export const words = (name: string) => name.replaceAll('_', ' ');
+
+/** A step is shown by what it is, not by the short name it has inside the system file. */
+export function stepTitle(nodes: Pick<RunNode, 'name' | 'item' | 'title'>[], name: string) {
+  const id = (n: { item: string }) => n.item.split('@')[0];
+  const step = nodes.find((n) => n.name === name);
+  if (!step) return words(name);
+  const text = step.title ?? words(id(step));
+  const title = text[0].toUpperCase() + text.slice(1);
+  return nodes.filter((n) => id(n) === id(step)).length > 1 ? `${title} (${words(name)})` : title;
+}
+
+/** A calendar date with no time, which must not shift with the time zone. */
+export const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
 export const percent = (x: number | null | undefined, digits = 0) => (x === null || x === undefined ? '–' : `${(x * 100).toFixed(digits)}%`);
 

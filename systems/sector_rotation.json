@@ -1,5 +1,5 @@
 {
-  "description": "Reference system: 3-month momentum rotation across ten SPDR sectors, top 3, 34% each (deliberately 102% allocated).",
+  "description": "Holds the three US stock sectors that rose most over the last three months, checked twice a week. A simple example to test the platform with.",
   "universe": ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB", "XLRE"],
   "benchmark": "SPY",
   "schedule": "twice_weekly_mon_thu_close",

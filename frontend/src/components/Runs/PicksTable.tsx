@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { percent, show, useRunsApi, when, words, type Picks, type RunDetail } from '@/components/Runs/runs';
+import { percent, show, useApi, when, words, type Picks, type RunDetail } from '@/components/Runs/runs';
 
 const PAGE = 50;
 const SHOWN = new Set(['as_of', 'contract_id', 'event_id', 'side', 'prob', 'market_prob', 'cost', 'edge', 'recommend', 'won', 'pnl']);
@@ -8,7 +8,7 @@ const SHOWN = new Set(['as_of', 'contract_id', 'event_id', 'side', 'prob', 'mark
 export function PicksTable({ run }: { run: RunDetail }) {
   const [everything, setEverything] = useState(false);
   const [page, setPage] = useState(0);
-  const { data, error } = useRunsApi<Picks>(`/${run.id}/picks?everything=${everything}&offset=${page * PAGE}&limit=${PAGE}`);
+  const { data, error } = useApi<Picks>(`/runs/${run.id}/picks?everything=${everything}&offset=${page * PAGE}&limit=${PAGE}`);
   const extra = data?.rows.length ? Object.keys(data.rows[0]).filter((k) => !SHOWN.has(k)) : [];
   const cell = 'whitespace-nowrap px-3 py-1.5';
   const num = `${cell} text-right tabular-nums`;

@@ -5,7 +5,7 @@ import { PicksTable } from '@/components/Runs/PicksTable';
 import { PipelineGraph } from '@/components/Runs/PipelineGraph';
 import { StepInfo } from '@/components/Runs/StepInfo';
 import { Verdict } from '@/components/Runs/Verdict';
-import { percent, useRunsApi, when, type RunDetail } from '@/components/Runs/runs';
+import { percent, useApi, when, type RunDetail } from '@/components/Runs/runs';
 
 function Result({ run }: { run: RunDetail }) {
   const s = run.study_result;
@@ -40,7 +40,7 @@ function Result({ run }: { run: RunDetail }) {
 export function RunPage() {
   const { runId } = useParams();
   const [params, setParams] = useSearchParams();
-  const { data: run, error, loading } = useRunsApi<RunDetail>(`/${runId}`);
+  const { data: run, error, loading } = useApi<RunDetail>(`/runs/${runId}`);
   const details = useRef<HTMLDivElement>(null);
   const step = params.get('step');
   const connection = params.get('data');

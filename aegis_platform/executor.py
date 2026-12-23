@@ -1,4 +1,4 @@
-"""Graph executor: evaluates a system date by date and records every connection (the Glass Box).
+"""Graph executor: evaluates a system date by date and records what passes along every connection.
 
 Daily systems evaluate every node on every trading day; the schedule only decides which days'
 recommendations are acted on. Event systems evaluate once per decision time, ``lead_minutes``

@@ -4,6 +4,13 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: Pipeline dashboard, plain names
+
+- **Dashboard** (`/`): every pipeline, how far it has got, what needs the owner, agent spending and recent activity. **Pipeline page** (`/pipelines/NAME`): progress, current version, ideas tried, data freshness, test dates, runs and history. Backend: `aegis_platform/pipelines.py`.
+- **Plain names on screen** from `titles.json` beside each library, and `title` and `goal` in `study.json`. Wording can change at any time without affecting results.
+- **Removed the retired screens**: intake forms, provider setup, account menu and the empty placeholder pages. `/connections` shows the models the agents really use.
+- README rewritten in plain words, and no longer suggests opening the server to the network.
+
 ## 2026-12-23: Run page, free background agents
 
 - **Run page** (`/runs`): open a saved run, see its pipeline, and click a connection to read the data that passed along it at any decision time. Backend: `aegis_platform/run_store.py` and `api/routers/runs.py`, read-only.

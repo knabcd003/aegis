@@ -1,8 +1,6 @@
-# Aegis AI — Autonomous Strategy Synthesis, Auditing & Recursive Self-Improvement Lab
+# Aegis AI
 
-> **[STRATEGY LAB — 2026-12-01, revised 2026-12-02]**  
-> Aegis is a lab where agents assemble trading systems from a library of black-box components, a fixed audit platform measures every system and traces every connection, and agents use those traces to improve the systems. The retail "Sentinel" / Signal Card / intake-form product is retired.  
-> **Start here:** [`docs/PIVOT_BLUEPRINT.md`](./docs/PIVOT_BLUEPRINT.md) *(canonical source of truth)*
+Build prediction and investing pipelines out of reusable pieces, test them honestly, and let AI agents improve them. Aegis only makes recommendations. It never places a trade or a bet.
 
 ---
 
@@ -10,24 +8,31 @@
 
 | Document | Purpose |
 | :--- | :--- |
-| **[`docs/PIVOT_BLUEPRINT.md`](./docs/PIVOT_BLUEPRINT.md)** | Canonical architecture: library + SDK, agent-assembled graphs, fixed audit platform, agent self-improvement, interface, build order, reference result. |
-| **[`docs/SDK_CONTRACT.md`](./docs/SDK_CONTRACT.md)** | The contract for library items and system graphs: port types, manifests, PIT context, Models, tracing, registration gates. |
-| **[`docs/CODEBASE_TRANSITION_MAP.md`](./docs/CODEBASE_TRANSITION_MAP.md)** | Where every existing module ends up, layer by layer, and what has to change. |
-| **[`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md)** | Free-tier and local LLM providers, and the agent roles. |
-| **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** | Architectural changelog. |
-| **[`docs/archive/legacy_v7_v10/`](./docs/archive/legacy_v7_v10/README_ARCHIVED.md)** | Archived v7–v10 Sentinel / Signal Card / intake specs and design references (reference only). |
+| **[`docs/PIVOT_BLUEPRINT.md`](./docs/PIVOT_BLUEPRINT.md)** | The full design and build order. Start here. |
+| **[`docs/SDK_CONTRACT.md`](./docs/SDK_CONTRACT.md)** | How to write a library item and connect items into a pipeline. |
+| **[`docs/MODELS_AND_AGENTS_2026.md`](./docs/MODELS_AND_AGENTS_2026.md)** | The AI models used, their free limits and test results. |
+| **[`docs/CODEBASE_TRANSITION_MAP.md`](./docs/CODEBASE_TRANSITION_MAP.md)** | What happens to the older code still in this repo. |
+| **[`docs/CHANGELOG.md`](./docs/CHANGELOG.md)** | What changed and when. |
 
 ---
 
 ## How It Works
 
-1. **Library + SDK.** Data sources, transforms, ML models and regressions are wrapped as typed black boxes with agent-facing manifests (`aegis_sdk/`, in progress). A coding agent can wrap new open-source software into the library.
-2. **Systems are graphs.** Agents (or you, by hand) connect library items into a system graph that outputs recommendations, such as target portfolio weights. Aegis scores them in simulation and never places trades. There is no fixed pipeline.
-3. **Fixed audit platform.** Every system gets the same point-in-time backtest, sealed 20% holdout, walk-forward, 50-run scenario battery, metrics, deterministic gate and MLflow ledger, plus a Glass Box trace of every value crossing every connection.
-4. **Self-improvement.** Agents read in-sample traces, find the node or connection causing a problem, make one change, re-run, and keep it only if it helps.
-5. **Interface.** A conversational agent is the main way in; every run has its own audit page; manual configuration is always available; MCP exposes the same tools to external agents.
+1. **Library.** Data sources, calculations and models are wrapped as items with typed inputs and outputs and a plain explanation (`library/`, `aegis_sdk/`).
+2. **Pipelines.** You or an agent connect items into a graph that ends in recommendations. Aegis runs it on past data, and no step can see anything that was not yet known at that moment.
+3. **Studies.** Each idea is written down before it is tested. It must beat the market's own price on a first test, then again on unused data, then on a final test that can only be used once. The bar rises with every attempt, so luck cannot pass for skill.
+4. **Agents.** An agent reads the results, suggests one change, tests it and records what was learned. Agents use free models by default.
+5. **Dashboard.** See every pipeline, how far it has got, and the data that passed between any two steps.
 
-**Current state:** the simulation, metrics, walk-forward, scenario battery and MLflow logging work on the legacy `AegisConfig` path. The SDK core (`aegis_sdk/` 0.1.0) is built; the graph runner and both scorers (`aegis_platform/`) reproduce the reference run; studies (`aegis_platform/study.py`) enforce the improvement rules for systems that make recommendations on contracts. The improver agent (`aegis_agents/`) proposes edits to them. Next is the same for portfolio systems (Phase 3b) and the remaining agents.
+**Words used here**
+
+| Word | Meaning |
+| :--- | :--- |
+| Item | One reusable piece: a data source, a calculation or a model |
+| Pipeline | Items connected together, plus everything learned about them |
+| Run | One saved test of a pipeline |
+| Study | The record of every idea tried on a pipeline, with its rules |
+| First test, retest, final test | The three checks an idea must pass (`open`, `reserve` and `exam` in the code) |
 
 ---
 
@@ -62,7 +67,7 @@ Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md
 - `NVIDIA_API_KEY` (optional; the improver only allows it on practice markets)
 - Legacy path only: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CEREBRAS_API_KEY` (no longer free)
 
-### 2. Run End-to-End Verification Pipeline
+### 2. Run the older stock backtest
 
 ```bash
 ./venv/bin/python scripts/run_e2e_evidence.py \
@@ -70,19 +75,23 @@ Configure free-tier / local keys in `.env` (see [`docs/MODELS_AND_AGENTS_2026.md
   config/gate_thresholds/sector_rotation_v1.json
 ```
 
-### 3. Run API & Glass Box Audit Console
+### 3. Open the dashboard
 
-**Terminal 1 — FastAPI Backend (`http://localhost:8000`):**
+In one terminal:
 ```bash
-./venv/bin/uvicorn api.main:app --host 0.0.0.0 --port 8000
+./venv/bin/uvicorn api.main:app --port 8000
 ```
 
-**Terminal 2 — React Frontend (`http://localhost:5173/glass-box`):**
+In another:
 ```bash
 cd frontend
 npm install
-npm run dev -- --host 0.0.0.0 --port 5173
+npm run dev
 ```
+
+Then open `http://localhost:5173`. Both only answer on your own computer. Keep it that way: there is no login, and the dashboard shows your private pipelines.
+
+Pipelines kept outside this repo appear once you add their folder to `AEGIS_WORKSPACES` in `.env`. To give your own library items plain names on screen, add a `titles.json` beside them, like [`library/titles.json`](./library/titles.json).
 
 ### 4. Run Tests
 

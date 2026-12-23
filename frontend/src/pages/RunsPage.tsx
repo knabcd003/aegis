@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Verdict } from '@/components/Runs/Verdict';
-import { useRunsApi, when, words, type RunSummary } from '@/components/Runs/runs';
+import { useApi, when, words, type RunSummary } from '@/components/Runs/runs';
 
 export function RunsPage() {
-  const { data, error, loading } = useRunsApi<RunSummary[]>('');
+  const { data, error, loading } = useApi<RunSummary[]>('/runs');
   return (
     <div className="space-y-8">
       <div>

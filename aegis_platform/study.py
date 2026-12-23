@@ -37,6 +37,7 @@ from aegis_sdk import Library, SourceRequest
 from aegis_sdk.store import DEFAULT_ROOT, REPO_ROOT, load_library
 
 GENESIS = "0" * 16
+WORDING = {"title", "goal"}
 
 
 class StudyError(RuntimeError):
@@ -67,6 +68,9 @@ class StudyConfig(BaseModel):
     """Paths are relative to the study file."""
     model_config = ConfigDict(extra="forbid")
     name: str
+    #: Shown to people. These two may be reworded at any time
+    title: str = ""
+    goal: str = ""
     libraries: list[str] = Field(default_factory=list)
     baseline: str
     #: The platform loads quotes itself, so a system cannot change the prices it is scored on
@@ -162,7 +166,7 @@ class Study:
         self.library = library or load_library([DEFAULT_ROOT, *(self.dir / p for p in self.config.libraries)])
         self.mlflow_uri = mlflow_uri
         self.ledger = Ledger(self.dir / "ledger.jsonl")
-        fixed = self.config.model_dump(mode="json")
+        fixed = self.config.model_dump(mode="json", exclude=WORDING)
         with self.ledger.locked():
             past = self.ledger.entries()
             if not past:
@@ -170,7 +174,7 @@ class Study:
                 compile_graph(base, self.library)
                 self._store(base)
                 self.ledger.append("study_opened", config=fixed, baseline=base.system_id)
-            elif (opened := StudyConfig.model_validate(past[0]["config"]).model_dump(mode="json")) != fixed:
+            elif (opened := StudyConfig.model_validate(past[0]["config"]).model_dump(mode="json", exclude=WORDING)) != fixed:
                 # Settings added since the study opened count as their defaults
                 changed = [k for k in fixed if opened[k] != fixed[k]]
                 raise StudyError(f"the study's {changed} changed after it started. Rules and data are fixed; start a new study instead")
