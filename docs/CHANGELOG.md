@@ -4,6 +4,12 @@ This document tracks major architectural shifts across the Aegis AI platform. Le
 
 ---
 
+## 2026-12-23: More free models for agents
+
+- **`aegis_agents/llm.py`**: Cloudflare Workers AI backs up Groq. NVIDIA models are available for practice markets only, and `Improver` refuses them on real studies.
+- **`aegis_agents/evals/hidden_signal.py`**: `--model` compares one model at a time and `--workers` runs trials in parallel. A provider outage is reported as "NO ANSWER", not as a pass.
+- Model comparison and current provider limits are in `MODELS_AND_AGENTS_2026.md` §2.
+
 ## 2026-12-22: Improver agent (Phase 5a)
 
 - **`aegis_agents/improver.py`**: one edit per attempt, submitted to a study. Mistakes go back to the model and cost no attempt. It may stop and list the data it needs, and a design that failed twice cannot be retuned.
